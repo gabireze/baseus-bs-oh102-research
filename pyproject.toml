@@ -1,0 +1,63 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "baseus-bs-oh102-research"
+version = "0.1.0"
+description = "Independent hardware & firmware reverse-engineering research and guarded SPI toolkit for the Baseus BS-OH102 (StarJoy 8-in-1) USB-C Hub."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [
+    { name = "Gabriel" }
+]
+keywords = [
+    "reverse-engineering",
+    "usb-c",
+    "usb-pd",
+    "displayport-alt-mode",
+    "8051",
+    "spi-flash",
+    "vl103",
+    "vl822",
+    "embedded",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: System :: Hardware",
+    "Topic :: Software Development :: Embedded Systems",
+]
+
+[project.urls]
+Homepage = "https://github.com/gabireze/baseus-bs-oh102-research"
+Repository = "https://github.com/gabireze/baseus-bs-oh102-research"
+Issues = "https://github.com/gabireze/baseus-bs-oh102-research/issues"
+Documentation = "https://github.com/gabireze/baseus-bs-oh102-research#technical-documentation"
+
+[project.scripts]
+oh102 = "oh102_re.cli:main"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

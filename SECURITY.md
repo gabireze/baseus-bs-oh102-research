@@ -1,0 +1,29 @@
+# Security, Legal Scope, and Hardware Safety Policy
+
+## 1. Independent Research & Non-Affiliation
+
+This repository is an independent, non-commercial hardware and firmware research project created for technical study, interoperability analysis, verification, and reproducible embedded-systems education.
+
+It is **not affiliated with, endorsed by, or sponsored by** Baseus, VIA Labs, Realtek, ASIX Electronics, Puya Semiconductor, Terminus Technology, or any other trademark holder. All product names, model numbers, and silicon designations are used strictly for nominative hardware identification.
+
+## 2. Intellectual Property Hygiene
+
+- **No proprietary vendor firmware binaries** (stock or modified `.bin` / `.rom` / `.cab` files) are stored or distributed in this repository.
+- **No proprietary datasheets or full ROM disassemblies** are redistributed here.
+- All Python source code, 8051 assembly modules, test suites, diagrams, and technical write-ups in this repository are **100% original work** released under the MIT License.
+- Users wishing to inspect or rebuild firmware must dump the SPI flash from **their own physical hardware**.
+
+## 3. Hardware Flashing Risk — Use at Your Own Risk
+
+> **WARNING:** Erasing or programming SPI NOR flash on a live USB-C hub carries an inherent risk of **permanently bricking the device** if USB connectivity drops, power is interrupted, or your unit contains a different PCB revision, SPI flash IC, or controller firmware.
+
+- The read/write SPI transport (`oh102 dump`, `oh102 flash`, `oh102 restore`) was physically validated on the **author's own Baseus BS-OH102 unit** (`VL822 06D4` + `VL103 138.81.2.38` + `Puya P25Q40H`), including a non-destructive canary erase/program cycle at `0x07F000` and multiple full dual-bank `FW1`/`FW2` flash-and-restore cycles.
+- **No guarantee is made for any other unit.** Manufacturers routinely substitute ICs or firmware revisions without changing retail model numbers.
+- **Hard limits of dual-bank `FW2` failover:** Mirroring the factory image into `FW2` (`0x28000–0x2FFFF`) protects against interrupted writes / CRC-16 mismatches in `FW1`, **not** against a CRC-valid firmware image that deadlocks after boot. An external 3.3 V SPI programmer (e.g., CH341A modified for 3.3 V logic) with an SOIC-8 clip remains the only unconditional hardware recovery path.
+
+## 4. Reporting Issues or Security Findings
+
+If you discover a safety bug in the SPI address guards, CRC calculation, assembler, or simulator:
+
+- Please open a GitHub issue with reproduction steps (never attach proprietary `.bin` dumps, serial numbers, or MAC addresses).
+- For sensitive safety regressions in the flasher, clearly tag the report as `[SAFETY]` so it can be triaged immediately.

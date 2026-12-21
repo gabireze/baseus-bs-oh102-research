@@ -1,0 +1,180 @@
+"""Command-line interface for Baseus BS-OH102 hardware & firmware research toolkit (`oh102`)."""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import List, Optional
+
+from . import __version__
+from .constants import VL103_FW1_END, VL103_FW1_START
+from .patcher import PROFILES, build_profile, validate_stock_image
+from .spi_analyzer import extract_vl103_slice, inspect_image
+from .usb_spi import (
+    GuardedWinUsbSpi,
+    discover_billboard_device,
+    flash_vl103_guarded,
+    read_and_verify_double_dump,
+)
+
+
+def _cmd_inspect(args: argparse.Namespace) -> int:
+    data = Path(args.image).read_bytes()
+    report = inspect_image(data)
+    print(json.dumps(report, indent=2))
+    return 0
+
+
+def _cmd_verify(args: argparse.Namespace) -> int:
+    raw = Path(args.image).read_bytes()
+    vl103 = extract_vl103_slice(raw, bank=args.bank)
+    profile = PROFILES[args.profile]
+    report = validate_stock_image(vl103, profile.hooks, allow_synthetic=False)
+    print(json.dumps({"profile": args.profile, "verification": report}, indent=2))
+    return 0
+
+
+def _cmd_build(args: argparse.Namespace) -> int:
+    raw = Path(args.input).read_bytes()
+    stock = extract_vl103_slice(raw, bank=args.bank)
+    patched, manifest = build_profile(stock, profile_name=args.profile)
+    if args.output:
+        out_path = Path(args.output)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_bytes(patched)
+        manifest["output_path"] = str(out_path)
+    if args.manifest:
+        m_path = Path(args.manifest)
+        m_path.parent.mkdir(parents=True, exist_ok=True)
+        m_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(manifest, indent=2))
+    return 0
+
+
+def _cmd_dump(args: argparse.Namespace) -> int:
+    dev = discover_billboard_device()
+    with GuardedWinUsbSpi(dev.device_path) as spi:
+        data, report = read_and_verify_double_dump(spi)
+    out_path = Path(args.output)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_bytes(data)
+    report["output_path"] = str(out_path)
+    report["analysis"] = inspect_image(data)
+    print(json.dumps(report, indent=2))
+    return 0
+
+
+def _cmd_flash(args: argparse.Namespace) -> int:
+    backup = Path(args.backup).read_bytes()
+    target = Path(args.image).read_bytes()
+    dev = discover_billboard_device()
+    with GuardedWinUsbSpi(dev.device_path) as spi:
+        report = flash_vl103_guarded(
+            spi,
+            backup,
+            target,
+            acknowledge_brick_risk=args.i_understand_brick_risk,
+            is_stock_restore=False,
+        )
+    if args.log:
+        Path(args.log).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(report, indent=2))
+    return 0
+
+
+def _cmd_restore(args: argparse.Namespace) -> int:
+    backup = Path(args.backup).read_bytes()
+    stock_32k = backup[VL103_FW1_START:VL103_FW1_END]
+    dev = discover_billboard_device()
+    with GuardedWinUsbSpi(dev.device_path) as spi:
+        report = flash_vl103_guarded(
+            spi,
+            backup,
+            stock_32k,
+            acknowledge_brick_risk=args.i_understand_brick_risk,
+            is_stock_restore=True,
+            clear_fw2_on_stock=args.clear_fw2,
+        )
+    if args.log:
+        Path(args.log).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(report, indent=2))
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="oh102",
+        description=(
+            "Baseus BS-OH102 (StarJoy 8-in-1) hardware & firmware research toolkit. "
+            "Offline inspection, 8051 patch generation, and guarded WinUSB SPI utilities."
+        ),
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_ins = sub.add_parser("inspect", help="Inspect a 512 KiB SPI dump or 32 KiB VL103 image (offline)")
+    p_ins.add_argument("image", help="Path to 512 KiB SPI dump or 32 KiB VL103 .bin image")
+    p_ins.set_defaults(func=_cmd_inspect)
+
+    p_ver = sub.add_parser("verify", help="Verify stock VL103 SHA-256, CRC-16/USB, and hook sites (offline)")
+    p_ver.add_argument("image", help="Path to 512 KiB SPI dump or 32 KiB VL103 stock image")
+    p_ver.add_argument("--bank", choices=("fw1", "fw2"), default="fw1", help="Bank to extract from 512 KiB dump")
+    p_ver.add_argument("--profile", choices=tuple(PROFILES.keys()), default="pd-dp-fixes")
+    p_ver.set_defaults(func=_cmd_verify)
+
+    p_bld = sub.add_parser("build", help="Deterministically build a patched 32 KiB VL103 image from stock dump (offline)")
+    p_bld.add_argument("--input", required=True, help="Path to user's own 512 KiB SPI dump or 32 KiB VL103 stock image")
+    p_bld.add_argument("--output", help="Path to write the generated 32 KiB image")
+    p_bld.add_argument("--manifest", help="Optional path to write JSON build manifest")
+    p_bld.add_argument("--bank", choices=("fw1", "fw2"), default="fw1", help="Bank to read if input is 512 KiB")
+    p_bld.add_argument("--profile", choices=tuple(PROFILES.keys()), default="pd-dp-fixes")
+    p_bld.set_defaults(func=_cmd_build)
+
+    p_dmp = sub.add_parser("dump", help="Read-only double-verified 512 KiB SPI dump via WinUSB (Windows)")
+    p_dmp.add_argument("--output", required=True, help="Output path for the 512 KiB SPI backup")
+    p_dmp.set_defaults(func=_cmd_dump)
+
+    p_fls = sub.add_parser(
+        "flash",
+        help="Guarded dual-bank VL103 flasher via WinUSB (Windows, USE AT YOUR OWN RISK)",
+    )
+    p_fls.add_argument("--backup", required=True, help="Verified 512 KiB factory SPI backup")
+    p_fls.add_argument("--image", required=True, help="32 KiB VL103 image to write to FW1 (0x20000..0x27FFF)")
+    p_fls.add_argument("--log", help="Optional path to save JSON flash audit report")
+    p_fls.add_argument(
+        "--i-understand-brick-risk",
+        action="store_true",
+        help="Required acknowledgment that flashing SPI NOR can brick hardware if interrupted or mismatched",
+    )
+    p_fls.set_defaults(func=_cmd_flash)
+
+    p_rst = sub.add_parser(
+        "restore",
+        help="Restore stock VL103 firmware to FW1 from verified 512 KiB backup (Windows)",
+    )
+    p_rst.add_argument("--backup", required=True, help="Verified 512 KiB factory SPI backup")
+    p_rst.add_argument("--clear-fw2", action="store_true", help="Also erase FW2 (0x28000..0x2FFFF) back to 0xFF")
+    p_rst.add_argument("--log", help="Optional path to save JSON restore audit report")
+    p_rst.add_argument(
+        "--i-understand-brick-risk",
+        action="store_true",
+        help="Required acknowledgment before writing SPI flash",
+    )
+    p_rst.set_defaults(func=_cmd_restore)
+
+    return parser
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        return int(args.func(args))
+    except Exception as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

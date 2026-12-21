@@ -1,0 +1,56 @@
+# 05 — Guarded WinUSB SPI Flashing, Canary Proof & Failure Modes
+
+> **CRITICAL DISCLAIMER:** Flashing SPI NOR flash on a live USB-C hub is performed **strictly at your own risk**. While every command and safety mechanism below was physically validated on the author's own Baseus BS-OH102 (`VL822 06D4` + `VL103 138.81.2.38` + `Puya P25Q40H`), no warranty or guarantee is offered for any other unit.
+
+---
+
+## 1. VIA Labs Billboard (`2109:8818`) WinUSB Control Protocol
+
+On Windows, the Baseus BS-OH102 internal USB Billboard device (`USB\VID_2109&PID_8818`, interface descriptor `09 04 00 00 00 11`, bound to the inbox `WINUSB` driver) proxies raw SPI NOR commands to the shared `Puya P25Q40H` via standard USB vendor control transfers (`WinUsb_ControlTransfer`):
+
+| Operation | Direction | 8-Byte USB Setup Packet (Hex) | Data Length | Notes |
+|---|---|---|---|---|
+| **Read JEDEC ID (`0x9F`)** | IN (`0xC0`) | `c0 c1 9f 00 00 00 04 00` | 4 B | Returns `85 60 13 85` on `Puya P25Q40H` |
+| **Read Status Reg 1 (`0x05`)** | IN (`0xC0`) | `c0 c1 05 00 00 00 01 00` | 1 B | `bit 0 = WIP`, `bit 1 = WEL`, `BP0..BP4` |
+| **Read Status Reg 2 (`0x35`)** | IN (`0xC0`) | `c0 c1 35 00 00 00 01 00` | 1 B | `SRP1`, `QE`, `CMP` |
+| **Read 64 B (`0x03`)** | IN (`0xC0`) | `c0 c4 03 <addr24_be> 40 00` | 64 B | 24-bit big-endian SPI address, 64-byte aligned |
+| **Write Enable (`0x06`)** | OUT (`0x40`) | `40 c1 06 00 00 00 00 00` | 0 B | Must be followed by `RDSR` confirming `(SR1 & 0x03) == 0x02` |
+| **Sector Erase 4 KiB (`0x20`)** | OUT (`0x40`) | `40 c4 20 <addr24_be> 00 00` | 0 B | Poll `RDSR` until `WIP == 0` |
+| **Page Program 64 B (`0x02`)** | OUT (`0x40`) | `40 d4 02 <addr24_be> 40 00` | 64 B | Poll `RDSR` until `WIP == 0` |
+
+---
+
+## 2. Physical Validation — Non-Destructive Canary Cycle (`0x07F000`)
+
+Before touching any firmware bank, the write/erase transport was validated on the author's physical unit inside the completely erased 4 KiB sector at **`0x07F000–0x07FFFF`** (well outside both `VL822` and `VL103`):
+
+| Phase | Measured Result (Physical Hardware) |
+|---|---|
+| Preflight (`JEDEC` / `SR1` / `SR2` / boundary reads) | `30.78 ms` · `JEDEC = 85 60 13 85`, `SR1 = 0x00`, `SR2 = 0x00`, sector `0x07F000` 4,096/4,096 bytes `0xFF` |
+| `WREN (0x06)` → `RDSR (0x05)` | `0.29 ms` · `SR1 = 0x02` (`WEL = 1, WIP = 0`) |
+| `Page Program 64 B (0x02)` at `0x07F000` | `2.62 ms` (2 `WIP` polls) · 64/64 bytes readback matched, adjacent `0x07F040` remained `100% 0xFF` |
+| `Sector Erase 4 KiB (0x20)` at `0x07F000` | `18.89 ms` (9 `WIP` polls) · 4,096/4,096 bytes restored to `0xFF` |
+| Full 512 KiB post-canary readback | `3,277.7 ms` · `SHA-256` 100% bit-for-bit identical to original factory backup |
+
+Subsequent full dual-bank `FW2` stock mirror (`~2.4 s`) and `FW1` write cycles (`~2.5–2.7 s` per bank, plus `~3.3 s` full 512 KiB audit) all passed on attempt #1 with zero retries and zero mutations outside `[0x20000, 0x30000)`.
+
+---
+
+## 3. Hard Safety Invariants in `oh102 flash` / `oh102 restore`
+
+Every write path in [`src/oh102_re/usb_spi.py`](../src/oh102_re/usb_spi.py) enforces six non-bypassable guards:
+
+1. **Strict Device & Parent Verification:** Requires `2109:8818` bound to `WINUSB`, interface descriptor `09 04 00 00 00 11`, AND parent hub hardware ID containing `VID_2109&PID_2822&REV_06D4`.
+2. **Strict Flash Identity & Status Check:** Requires `JEDEC == 85 60 13` (`Puya P25Q40H`) and `SR1 == 0x00, SR2 == 0x00`.
+3. **Hard Address Lock `[0x20000, 0x30000)`:** Both `assert_erase_address_allowed()` and `assert_program_address_allowed()` refuse any write to `VL822` (`0x00000–0x1FFFF`) or the unused tail (`0x30000–0x7FFFF`).
+4. **Preflight Backup Alignment:** Reads all `524,288` bytes live and verifies that `VL822` (`0x00000–0x1FFFF`) matches the user's verified 512 KiB factory backup and `0x30000–0x7FFFF` is `100% 0xFF`.
+5. **Dual-Bank `FW2` Stock Mirror First:** Mirrors verified stock `138.81.2.38` (`CRC 0x6111`) into `FW2` (`0x28000–0x2FFFF`) and verifies 100% readback **before** erasing `FW1` (`0x20000–0x27FFF`).
+6. **Per-Sector Verification + Auto-Rollback + Full 512 KiB Audit:** Verifies every 4 KiB sector immediately, automatically restores stock `FW1` if a write error occurs, and reads back the entire 512 KiB flash (`ALL_CHECKS_PASSED = true`) before instructing the user it is safe to unplug.
+
+---
+
+## 4. Residual Failure Modes & Recovery
+
+- **Power loss or USB disconnect mid-`FW1` write:** Mitigated by `FW2` stock mirror (`VL103` boot ROM falls back to `FW2` on invalid `FW1` CRC-16/USB).
+- **CRC-valid firmware deadlock after boot:** **NOT** mitigated by `FW2` failover! If `FW1` has a valid CRC-16/USB but hangs during early initialization, external recovery requires opening the enclosure and flashing the original 512 KiB backup directly onto the `Puya P25Q40H` SOIC-8 chip using a **3.3 V SPI programmer** (such as a 3.3 V-verified `CH341A` + SOIC-8 test clip and `flashrom`).
+- **Transient USB 2.0 enumeration glitch after heavy power/mode switching:** If Windows ever reports a transient `VID_0000&PID_0002` descriptor error on the USB 2.0 branch after moving the hub straight from an externally powered session, disconnect **all** cables (upstream host, PD-IN charger, HDMI) for ~10 seconds to fully discharge the hub's rails before reconnecting.
