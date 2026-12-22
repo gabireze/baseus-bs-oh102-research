@@ -44,7 +44,7 @@ This repository documents a complete, reproducible reverse-engineering study of 
 | **8051 Firmware Reverse Engineering** | Identified three concrete USB-PD / DP Alt Mode root causes in stock `VL103 138.81.2.38`: Sink-first DRP policy (`0x18FB`), silent `300 ms` HPD-enable drop gate (`XDATA[0x0070].7` at `0x1451–0x1457`), and stale HPD High in `DP Status Update` (`0x0F46`). |
 | **Custom Embedded Toolchain** | Standalone 2-pass MCS-51 assembler (`asm8051`), deterministic 8051 CPU + VL103 PD TX FIFO simulator (`sim8051`), SHA-256-locked deterministic patch builder (`patcher`), and guarded WinUSB SPI engine (`usb_spi`). |
 | **Concurrent Bandwidth & Host Validation** | Physically verified simultaneous **`4K@60Hz` HDMI + `149.54 MB/s` USB 3.2 Gen 1 read + `794.76 Mbps` Gigabit Ethernet** (`~1.99 Gbps` combined, `0` errors), 10-minute stability (`121/121`), Windows 11 **S3 suspend/resume**, and controlled direct-vs-hub **100 W USB-PD power surplus A/B tests** (`+560 mWh` gained in ~70 s suspend). |
-| **Verification & CI Hygiene** | `179` offline `pytest` unit, simulation & fault-injection tests running on **synthetic in-memory ROMs** across Linux & Windows (Python 3.10–3.13), plus automated CI enforcement that zero proprietary binaries exist in the repo. |
+| **Verification & CI Hygiene** | `183` offline `pytest` unit, simulation, fault-injection & **SDCC (`sdas8051`) / uCsim (`s51`) differential tests** running on **synthetic in-memory ROMs** across Linux & Windows (Python 3.10–3.13), plus automated CI enforcement of zero proprietary binaries. |
 
 ---
 
@@ -317,7 +317,7 @@ baseus-bs-oh102-research/
 │   ├── patcher.py                 # SHA-256-locked deterministic firmware patch builder
 │   ├── usb_spi.py                 # Guarded WinUSB SPI dump/flash/restore transport
 │   └── cli.py                     # Unified `oh102` command-line interface
-└── tests/                         # 179 offline synthetic-ROM, safety-guard & fault-matrix pytest tests
+└── tests/                         # 183 offline synthetic-ROM, safety-guard, fault-matrix & SDCC/uCsim differential tests
 ```
 
 ## License
