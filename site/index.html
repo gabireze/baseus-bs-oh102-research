@@ -24,7 +24,7 @@
         "url": "https://gabireze.com.br/baseus-bs-oh102-research/",
         "programmingLanguage": ["Python", "MCS-51 Assembly"],
         "license": "https://opensource.org/licenses/MIT",
-        "version": "0.1.4",
+        "version": "0.1.5",
         "author": {
           "@type": "Person",
           "name": "Gabriel de Rezende Gonçalves",
@@ -106,7 +106,7 @@
       <p class="lead">Independent non-destructive reverse engineering of the Baseus BS-OH102 USB-C Hub: complete silicon topology, 512 KiB Puya P25Q40H shared SPI flash layout, 4K@60Hz 10-bit HDR10 verification, VL103 138.81.2.38 8051 findings, and a zero-dependency Python toolkit.</p>
       <div class="btns">
         <a class="btn primary" href="https://github.com/gabireze/baseus-bs-oh102-research">View GitHub Repository</a>
-        <a class="btn" href="https://github.com/gabireze/baseus-bs-oh102-research/releases">Releases (v0.1.4)</a>
+        <a class="btn" href="https://github.com/gabireze/baseus-bs-oh102-research/releases">Releases (v0.1.5)</a>
         <a class="btn" href="https://github.com/gabireze/baseus-bs-oh102-research/tree/main/docs">Technical Monographs (6)</a>
       </div>
       <div style="margin-top:1rem;">
@@ -189,7 +189,7 @@ oh102 verify backups/my-bs-oh102-512k.bin --profile pd-dp-fixes</code></pre>
       <h3>Does the Baseus BS-OH102 support 4K@60Hz 10-bit HDR10 and 10 Gbps USB 3.2 simultaneously?</h3>
       <p>Yes. Pin Assignment D allocates two HBR3 lanes (12.96 Gbps payload) for 4K@60Hz 10-bit HDR10 (11.87 Gbps) while keeping two SuperSpeed lanes free for 10 Gbps USB 3.2 Gen 2.</p>
       <h3>Does this repository redistribute VIA Labs firmware binaries?</h3>
-      <p>No. Zero proprietary <code>.bin</code>, <code>.rom</code>, <code>.cab</code>, or vendor <code>.pdf</code> files exist in this repository. All tools operate on user-supplied dumps, and all 70 CI tests run on synthetic ROMs.</p>
+      <p>No. Zero proprietary <code>.bin</code>, <code>.rom</code>, <code>.cab</code>, or vendor <code>.pdf</code> files exist in this repository. All tools operate on user-supplied dumps, and all 179 CI tests (including 96 fault-injection scenarios) run on synthetic ROMs.</p>
     </section>
 
     <footer>

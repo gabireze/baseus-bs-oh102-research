@@ -4,7 +4,7 @@
 
 - Repository: https://github.com/gabireze/baseus-bs-oh102-research
 - Website: https://gabireze.com.br/baseus-bs-oh102-research/
-- Current Toolkit Release: v0.1.4 (intermediate checkpoint KeyboardInterrupt safety so Ctrl+C after FW2 or before optional FW2 clear never starts the next destructive stage, transactional checkpoints, atomic JSON audit logs, exit code 130; firmware profiles bit-for-bit unchanged from v0.1.0)
+- Current Toolkit Release: v0.1.5 (strictly monotonic checkpoint_sequence reconciliation after interrupted os.replace(), bounded telemetry-only finalization retry preserving verified hardware evidence, 96-scenario fault-injection test matrix per repo; firmware profiles bit-for-bit unchanged from v0.1.0)
 - Verified Hardware (Author's Unit): VIA Labs VL822 (REV_06D4, 2109:0822 + 2109:2822 + Billboard 2109:8818), VIA Labs VL103 (8051, FW 138.81.2.38, CRC-16/USB 0x6111, SHA-256 fedf2a43c9cf8b8dfbad6e773d9af59e6a5ff7417d53ce0b260d94f615e8fd56), Puya P25Q40H (512 KiB shared SPI NOR, JEDEC 856013), Realtek "Dp1.4" (OUI 00:E0:4C, HW 0x30, FW 2.0, SST DP 1.4 HBR3 x 2 lanes -> HDMI 2.0b 600 MHz, 4K@60Hz 10-bit HDR10 PQ/BT.2020 + LPCM 5.1), ASIX AX88179A (0B95:1790), Terminus FE1.1s (1A40:0101).
 - Key VL103 138.81.2.38 Findings:
   1. Sink-first DRP attach policy at 0x18FB-0x1917 even when Port B external PD power is negotiated.

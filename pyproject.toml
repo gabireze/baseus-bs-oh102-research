@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "baseus-bs-oh102-research"
-version = "0.1.4"
+version = "0.1.5"
 description = "Independent hardware & firmware reverse-engineering research and guarded SPI toolkit for the Baseus BS-OH102 (StarJoy 8-in-1) USB-C Hub."
 readme = "README.md"
 license = { file = "LICENSE" }

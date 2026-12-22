@@ -132,6 +132,8 @@ def _cmd_flash(args: argparse.Namespace) -> int:
             log_path=log_path,
             protected_paths=protected,
             operation_id=init_report["operation_id"],
+            initial_checkpoint_sequence=init_report["checkpoint_sequence"],
+            initial_checkpoint_at_utc=init_report["last_checkpoint_at_utc"],
         )
     finally:
         spi_ctx.__exit__(None, None, None)
@@ -200,6 +202,8 @@ def _cmd_restore(args: argparse.Namespace) -> int:
             log_path=log_path,
             protected_paths=protected,
             operation_id=init_report["operation_id"],
+            initial_checkpoint_sequence=init_report["checkpoint_sequence"],
+            initial_checkpoint_at_utc=init_report["last_checkpoint_at_utc"],
         )
     finally:
         spi_ctx.__exit__(None, None, None)
