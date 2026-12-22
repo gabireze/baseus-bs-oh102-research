@@ -2,6 +2,24 @@
 
 All notable changes to `baseus-bs-oh102-research` (`oh102`) are documented in this file.
 
+## [0.1.3] - 2026-12-21
+
+Maintenance, transactional checkpoint, and interruption-safety release. No firmware, assembly, hook, offset, or CRC changes were made; all generated firmware profiles remain **100% bit-for-bit identical** to `v0.1.0`, `v0.1.1`, and `v0.1.2`.
+
+### Fixed
+- **Mandatory transactional checkpoints between independent destructive stages:** Replaced the single global `not destructive_write_started` gate with explicit per-transition mandatory checkpoints before `stage2_fw2_stock_mirror`, before `stage3_fw1_flash` (both after writing `FW2` and when `FW2` was already stock, plus `restore`), and before optional `stage3b_fw2_clear`. If `--log` storage fails at any of these safe boundaries, the operation aborts with `SafetyViolationError`, leaves the next bank completely untouched, and preserves an accurate `final_known_state` (such as `fw2_stock_verified_fw1_unchanged` or `fw1_stock_verified_fw2_preserved`) instead of allowing an untracked bank write.
+- **Explicit `KeyboardInterrupt` handling (`Ctrl+C`):** Added dedicated `except KeyboardInterrupt` handlers across CLI initialization (`cli_init_read_files`, `cli_init_winusb_open`), validation, preflight, `FW2` write/verify, `FW1` write/verify, `restore`, optional `FW2` clear, emergency rollback, and Stage 4 audit. Interrupts now record `status: "interrupted"`, `interruption_type: "KeyboardInterrupt"`, exact `failed_stage`, non-empty `original_error`, and conservative `final_known_state` (never leaving `status: "in_progress"` alongside a populated `finished_at_utc`), re-raise `KeyboardInterrupt` from Python APIs, exit with code `130` from the CLI, and never start automatic destructive writes on `Ctrl+C`.
+
+### Operational Reliability & Telemetry
+- **Non-blocking emergency rollback:** Emergency `FW1` rollback after a mid-write error continues to execute even if log storage fails.
+- **Backward-compatible telemetry metadata:** Added `active_stage`, `destructive_write_started`, `checkpoint_sequence`, `last_checkpoint_at_utc`, `interruption_type`, and `logging_errors` to JSON checkpoints and final reports.
+
+### Verification
+- Expanded offline test suite from 44 to **53 passing tests**, adding Groups A, B, and C regression tests covering inter-bank checkpoint failures (transient and permanent), `KeyboardInterrupt` at every stage (including during rollback and combined with disk failures), `SystemExit` non-interference, and combined subprocess (`os._exit` + tracing virtual SPI) tests.
+- Verified unchanged deterministic profile hashes against stock `VL103 138.81.2.38` (`CRC 0x6111`):
+  - `pd-dp-fixes`: `CRC 0x0AF3`, `SHA-256 9263bbd2dca7026de93753a493dd9f206bf6ba696f7b5953f14ddbcad86cdc8b`
+  - `pd-dp-fixes-15v5w`: `CRC 0x4D49`, `SHA-256 a5814f6fbb64b287a49786549b71ce51774dd7134e31d53b8cbb0659e69a304b`
+
 ## [0.1.2] - 2026-12-21
 
 Operational safety, atomic checkpoint telemetry, and API-hardening release. All generated firmware profiles remain **100% bit-for-bit identical** to `v0.1.0` and `v0.1.1`.
