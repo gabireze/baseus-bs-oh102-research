@@ -12,6 +12,10 @@
 
 [Architecture](#hardware-architecture) · [SPI Flash Map](#shared-512-kib-spi-flash-map-puya-p25q40h) · [8051 Findings](#key-8051-firmware-findings-vl103-13881238) · [Quickstart](#installation--quickstart) · [Safety](#flashing-safety-invariants--limits) · [Docs](#technical-documentation)
 
+[![Sponsored by GitAds](https://gitads.dev/v1/ad-serve?source=gabireze%2Fbaseus-bs-oh102-research%40github&report=1)](https://gitads.dev/v1/ad-track?source=gabireze%2Fbaseus-bs-oh102-research%40github)
+
+[![Report](https://gitads.dev/report-ad-flag.svg)](https://gitads.dev/report-ad?source=gabireze%2Fbaseus-bs-oh102-research%40github "Report this sponsored post")
+
 </div>
 
 ---
