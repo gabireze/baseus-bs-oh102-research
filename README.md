@@ -43,7 +43,8 @@ This repository documents a complete, reproducible reverse-engineering study of 
 | **4K@60Hz HDR10 / Audio Proof** | Physical Linux (`DPCD` / `EDID` / `ELD`) and Windows 11 (`DisplayConfig` / `DXGI` / `NVAPI` / `WASAPI`) proof of simultaneous **DP 1.4 HBR3 × 2 lanes (`11.87 Gbps` / `12.96 Gbps`)** `3840×2160 @ 59.94 Hz YCbCr 4:2:2 10-bit HDR10 PQ / BT.2020`, **LPCM 5.1**, and **10 Gbps USB 3.2 Gen 2**. |
 | **8051 Firmware Reverse Engineering** | Identified three concrete USB-PD / DP Alt Mode root causes in stock `VL103 138.81.2.38`: Sink-first DRP policy (`0x18FB`), silent `300 ms` HPD-enable drop gate (`XDATA[0x0070].7` at `0x1451–0x1457`), and stale HPD High in `DP Status Update` (`0x0F46`). |
 | **Custom Embedded Toolchain** | Standalone 2-pass MCS-51 assembler (`asm8051`), deterministic 8051 CPU + VL103 PD TX FIFO simulator (`sim8051`), SHA-256-locked deterministic patch builder (`patcher`), and guarded WinUSB SPI engine (`usb_spi`). |
-| **Verification & CI Hygiene** | 35 offline `pytest` unit & simulation tests running on **synthetic in-memory ROMs** across Linux & Windows (Python 3.10–3.13), plus automated CI enforcement that zero proprietary binaries exist in the repo. |
+| **Concurrent Bandwidth & Host Validation** | Physically verified simultaneous **`4K@60Hz` HDMI + `149.54 MB/s` USB 3.2 Gen 1 read + `794.76 Mbps` Gigabit Ethernet** (`~1.99 Gbps` combined, `0` errors), 10-minute stability (`121/121`), Windows 11 **S3 suspend/resume**, and controlled direct-vs-hub **100 W USB-PD power surplus A/B tests** (`+560 mWh` gained in ~70 s suspend). |
+| **Verification & CI Hygiene** | `179` offline `pytest` unit, simulation & fault-injection tests running on **synthetic in-memory ROMs** across Linux & Windows (Python 3.10–3.13), plus automated CI enforcement that zero proprietary binaries exist in the repo. |
 
 ---
 
@@ -237,7 +238,8 @@ Every write path in [`src/oh102_re/usb_spi.py`](src/oh102_re/usb_spi.py) enforce
 | Area | Verification Level | Summary |
 |---|---|---|
 | Hardware IC, USB, DPCD, EDID, ELD topology | **Physically Verified** | Measured on Ubuntu 26.04.1 LTS Live (`kernel 7.0.0`) & Windows 11 |
-| 4K@60Hz 10-bit HDR10 / HLG + LPCM 5.1 video path | **Physically Verified** | Realtek `"Dp1.4"` FW `2.0` (`593.41 MHz`, `YCbCr 4:2:2 10 bpc`, `ST.2084` / `BT.2020`) |
+| 4K@60Hz 10-bit HDR10 / HLG + LPCM 5.1 video path | **Physically Verified** | Realtek `"Dp1.4"` FW `2.0` (`593.41 MHz`, `YCbCr 4:2:2 10 bpc`, `ST.2084` / `BT.2020`) + Samsung `SAM7222→SAM7226` EDID hot-plug |
+| Concurrent 4K60 + SuperSpeed + 1 Gbps + S3 Sleep + PD A/B | **Physically Verified** | `149.54 MB/s` USB + `794.76 Mbps` Ethernet + 4K60 HDMI (`0` errors), 10-min soak (`121/121`), S3 suspend/resume (`6/6` PnP), direct-vs-hub 100 W PD A/B |
 | WinUSB SPI transport + dual-bank `FW2` failover | **Physically Verified** | Canary cycle at `0x07F000` (`PP 2.62 ms`, `SE 18.89 ms`) + multiple full `FW1`/`FW2` flash & restore cycles on author's unit |
 | `0x18FB` DRP, `0x0F46` HPD Status, `0x1451` `300 ms` gate | **Physically & Statically Verified** | Root causes confirmed in `138.81.2.38` ROM analysis, live behavior, and `Sim8051` |
 | Standalone `pd-dp-fixes` & `pd-dp-fixes-15v5w` builds | **Static + `Sim8051` Verified** | Bit-for-bit reproducible against real stock dump + 179 offline `pytest` cases (incl. 96 fault-injection scenarios) |
@@ -274,7 +276,8 @@ No. Zero `.bin`, `.rom`, `.cab`, or vendor `.pdf` files exist in this repository
 4. [04 — VIA Labs `VL103` (`138.81.2.38`) 8051 Firmware Analysis](docs/04-vl103-8051-analysis.md)
 5. [05 — Guarded WinUSB SPI Flashing, Canary Proof & Failure Modes](docs/05-spi-flashing-safety.md)
 6. [06 — Specifications, Datasheets & Technical References](docs/06-references.md)
-7. [Firmware Assembly Modules (`firmware/vl103_138_81_2_38/`)](firmware/vl103_138_81_2_38/README.md)
+7. [07 — Concurrent Bandwidth, S3 Suspend/Resume & USB-PD Power Surplus Characterization](docs/07-bandwidth-power-and-host-validation.md)
+8. [Firmware Assembly Modules (`firmware/vl103_138_81_2_38/`)](firmware/vl103_138_81_2_38/README.md)
 
 ---
 
@@ -290,7 +293,7 @@ baseus-bs-oh102-research/
 ├── .github/workflows/
 │   ├── ci.yml                     # Python 3.10–3.13 (Ubuntu + Windows) pytest & zero-binary gate
 │   └── release.yml                # Automated sdist/wheel + SHA256SUMS + Sigstore attestation on tag
-├── docs/                          # Six technical research monographs
+├── docs/                          # Seven technical research monographs
 ├── firmware/vl103_138_81_2_38/    # Original 8051 assembly modules (zero proprietary binaries)
 ├── src/oh102_re/
 │   ├── constants.py               # Hardware IDs, SPI memory map, stock reference digests
@@ -301,7 +304,7 @@ baseus-bs-oh102-research/
 │   ├── patcher.py                 # SHA-256-locked deterministic firmware patch builder
 │   ├── usb_spi.py                 # Guarded WinUSB SPI dump/flash/restore transport
 │   └── cli.py                     # Unified `oh102` command-line interface
-└── tests/                         # 35 offline synthetic-ROM & safety-guard pytest tests
+└── tests/                         # 179 offline synthetic-ROM, safety-guard & fault-matrix pytest tests
 ```
 
 ## License

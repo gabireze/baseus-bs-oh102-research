@@ -17,3 +17,4 @@
   - https://github.com/gabireze/baseus-bs-oh102-research/blob/main/docs/04-vl103-8051-analysis.md
   - https://github.com/gabireze/baseus-bs-oh102-research/blob/main/docs/05-spi-flashing-safety.md
   - https://github.com/gabireze/baseus-bs-oh102-research/blob/main/docs/06-references.md
+  - https://github.com/gabireze/baseus-bs-oh102-research/blob/main/docs/07-bandwidth-power-and-host-validation.md
