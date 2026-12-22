@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Baseus BS-OH102 (StarJoy 8-in-1) Hardware &amp; VL103 8051 Firmware Research</title>
+  <meta name="description" content="Independent reverse-engineering research for the Baseus BS-OH102 (StarJoy 8-in-1) USB-C Hub: VIA VL822 06D4, VL103 138.81.2.38 8051 analysis, 512 KiB Puya P25Q40H SPI map, Realtek Dp1.4 4K60 HDR10 proof, and guarded WinUSB toolkit.">
+  <link rel="canonical" href="https://gabireze.github.io/baseus-bs-oh102-research/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Baseus BS-OH102 (StarJoy 8-in-1) Hardware &amp; VL103 Firmware Research">
+  <meta property="og:description" content="Complete silicon topology, 512 KiB shared SPI flash map, 4K@60Hz 10-bit HDR10 DPCD/DXGI verification, VL103 8051 analysis, and guarded zero-dependency Python toolkit.">
+  <meta property="og:url" content="https://gabireze.github.io/baseus-bs-oh102-research/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Baseus BS-OH102 Hardware &amp; VL103 8051 Research">
+  <meta name="twitter:description" content="Non-destructive reverse engineering of Baseus BS-OH102 (VL822 + VL103 + Puya P25Q40H + Realtek Dp1.4) with open-source 8051 assembler, simulator, and WinUSB SPI toolkit.">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareSourceCode",
+        "name": "Baseus BS-OH102 Hardware & Firmware Reverse-Engineering Research",
+        "codeRepository": "https://github.com/gabireze/baseus-bs-oh102-research",
+        "url": "https://gabireze.github.io/baseus-bs-oh102-research/",
+        "programmingLanguage": ["Python", "MCS-51 Assembly"],
+        "license": "https://opensource.org/licenses/MIT",
+        "version": "0.1.0",
+        "author": {
+          "@type": "Person",
+          "name": "Gabriel de Rezende Gonçalves",
+          "url": "https://github.com/gabireze"
+        },
+        "description": "Independent hardware topology, 512 KiB Puya P25Q40H SPI flash layout, Realtek Dp1.4 4K60 HDR10 verification, VL103 138.81.2.38 8051 firmware analysis, and guarded WinUSB SPI toolkit for the Baseus BS-OH102 (StarJoy 8-in-1) USB-C Hub."
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "What chips are inside the Baseus BS-OH102 (StarJoy 8-in-1)?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The Baseus BS-OH102 (VL822 REV_06D4 unit) contains VIA Labs VL822 (USB 3.2 Gen2 2109:0822, USB 2.0 2109:2822, internal Billboard 2109:8818), VIA Labs VL103 (8051 USB-PD MCU running FW 138.81.2.38), Puya P25Q40H (512 KiB shared SPI NOR flash), Realtek Dp1.4 (OUI 00:E0:4C, HW 0x30, FW 2.0 SST DP-to-HDMI 2.0b bridge), ASIX AX88179A Gigabit Ethernet, and Terminus FE1.1s USB 2.0 hub."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does the Baseus BS-OH102 support 4K@60Hz 10-bit HDR10 and 10 Gbps USB 3.2 simultaneously?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Using DisplayPort 1.4 Pin Assignment D (HBR3 x 2 lanes = 12.96 Gbps), it was physically verified driving 3840x2160 @ 59.94 Hz YCbCr 4:2:2 10-bit HDR10 PQ / BT.2020 (11.87 Gbps) plus LPCM 5.1 audio simultaneously with 10 Gbps USB 3.2 Gen 2x1 and Gigabit Ethernet."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How can I read the 512 KiB SPI flash of a Baseus BS-OH102 without opening it?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "On Windows, the VL822 internal USB Billboard device (2109:8818) binds to inbox WinUSB and proxies SPI RDID (0x9F), RDSR (0x05), RDSR2 (0x35), and READ (0x03). The oh102 dump command performs a read-only double-verified 512 KiB dump without installing custom drivers."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does the Realtek DP-to-HDMI converter share the Puya P25Q40H SPI flash?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Bytes 0x30000 to 0x7FFFF (320 KiB) of the Puya P25Q40H are 100% 0xFF. Only VL822 (0x00000-0x1FFFF) and dual-bank VL103 (FW1 0x20000-0x27FFF, FW2 0x28000-0x2FFFF) reside on the shared SPI flash."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root { --bg:#0d1117; --card:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --ok:#3fb950; --warn:#d29922; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); line-height:1.65; }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+    header { text-align:center; padding-bottom:2rem; border-bottom:1px solid var(--border); }
+    h1 { font-size:2rem; margin:0 0 .75rem; line-height:1.25; }
+    h2 { margin-top:2.5rem; padding-bottom:.4rem; border-bottom:1px solid var(--border); font-size:1.35rem; }
+    h3 { margin-top:1.4rem; font-size:1.05rem; color:var(--accent); }
+    p.lead { color:var(--muted); max-width:760px; margin:0 auto 1.25rem; }
+    a { color:var(--accent); text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    .btns { display:flex; gap:.75rem; justify-content:center; flex-wrap:wrap; margin:1.25rem 0; }
+    .btn { display:inline-block; padding:.55rem 1rem; border-radius:6px; border:1px solid var(--border); background:var(--card); color:var(--text); font-weight:600; font-size:.92rem; }
+    .btn.primary { background:#1f6feb; border-color:#1f6feb; color:#fff; }
+    .callout { background:var(--card); border:1px solid var(--border); border-left:4px solid var(--warn); border-radius:6px; padding:1rem 1.2rem; margin:1.25rem 0; font-size:.94rem; }
+    table { width:100%; border-collapse:collapse; margin:1rem 0; font-size:.92rem; background:var(--card); border-radius:6px; overflow:hidden; }
+    th, td { padding:.6rem .75rem; border:1px solid var(--border); text-align:left; vertical-align:top; }
+    th { background:#1f242c; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:.88em; background:#1f242c; padding:.15rem .35rem; border-radius:4px; }
+    pre { background:#010409; border:1px solid var(--border); border-radius:6px; padding:1rem; overflow-x:auto; }
+    pre code { background:none; padding:0; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:1rem; margin:1rem 0; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:1rem 1.15rem; }
+    footer { margin-top:3rem; padding-top:1.5rem; border-top:1px solid var(--border); color:var(--muted); font-size:.88rem; text-align:center; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Baseus BS-OH102 (StarJoy 8-in-1)<br>Hardware &amp; VL103 8051 Firmware Research</h1>
+      <p class="lead">Independent non-destructive reverse engineering of the Baseus BS-OH102 USB-C Hub: complete silicon topology, 512 KiB Puya P25Q40H shared SPI flash layout, 4K@60Hz 10-bit HDR10 verification, VL103 138.81.2.38 8051 findings, and a zero-dependency Python toolkit.</p>
+      <div class="btns">
+        <a class="btn primary" href="https://github.com/gabireze/baseus-bs-oh102-research">View GitHub Repository</a>
+        <a class="btn" href="https://github.com/gabireze/baseus-bs-oh102-research/releases">Releases (v0.1.0)</a>
+        <a class="btn" href="https://github.com/gabireze/baseus-bs-oh102-research/tree/main/docs">Technical Monographs (6)</a>
+      </div>
+      <div style="margin-top:1rem;">
+        <a href="https://gitads.dev/v1/ad-track?source=gabireze%2Fbaseus-bs-oh102-research%40github"><img src="https://gitads.dev/v1/ad-serve?source=gabireze%2Fbaseus-bs-oh102-research%40github&report=1" alt="Sponsored by GitAds"></a>
+      </div>
+    </header>
+
+    <div class="callout">
+      <strong>Independent Research &amp; Risk Notice:</strong> Not affiliated with Baseus, VIA Labs, Realtek, ASIX, Puya, or Terminus. Zero proprietary firmware binaries (<code>.bin</code>/<code>.rom</code>/<code>.cab</code>) or vendor datasheets are included. SPI write operations were validated on the author's own unit (<code>VL822 06D4</code> + <code>VL103 138.81.2.38</code> + <code>Puya P25Q40H</code>), but flashing SPI NOR carries permanent brick risk. Use strictly at your own risk.
+    </div>
+
+    <section id="hardware">
+      <h2>Hardware Architecture &amp; Verified Silicon Map</h2>
+      <table>
+        <thead>
+          <tr><th>Subsystem</th><th>Identified IC</th><th>Identifiers / Version</th><th>Evidence</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>USB 3.2 / 2.0 Hub</td><td>VIA Labs <strong>VL822</strong></td><td><code>2109:0822</code> (10 Gbps) + <code>2109:2822</code> (480 Mbps), <code>REV_06D4</code></td><td>Physical + Static</td></tr>
+          <tr><td>Internal Billboard</td><td>VIA Labs <strong>Billboard</strong></td><td><code>2109:8818</code> (Port 5, Class <code>0x11</code>, inbox WinUSB SPI bridge)</td><td>Physical + Static</td></tr>
+          <tr><td>USB-C PD Controller</td><td>VIA Labs <strong>VL103</strong></td><td>8051 MCU, FW <code>138.81.2.38</code>, 32 KiB, <code>CRC-16/USB 0x6111</code></td><td>Physical + Static + Sim</td></tr>
+          <tr><td>Shared SPI NOR Flash</td><td>Puya <strong>P25Q40H</strong></td><td>512 KiB (4 Mbit), <code>JEDEC 85 60 13</code>, <code>SR1=0x00</code>, <code>SR2=0x00</code></td><td>Physical</td></tr>
+          <tr><td>DP to HDMI 2.0b Bridge</td><td><strong>Realtek</strong> (<code>RTD2172</code>-class)</td><td>OUI <code>00:E0:4C</code>, ID <code>"Dp1.4"</code>, HW <code>0x30</code>, FW <code>2.0</code>, SST</td><td>Physical (DPCD / Windows)</td></tr>
+          <tr><td>Gigabit Ethernet</td><td><strong>ASIX AX88179A</strong></td><td><code>0B95:1790</code>, 5 Gbps, CDC-NCM / vendor</td><td>Physical</td></tr>
+          <tr><td>Aux USB 2.0 Hub</td><td><strong>Terminus FE1.1s</strong></td><td><code>1A40:0101</code>, 480 Mbps</td><td>Physical</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="spi">
+      <h2>Shared 512 KiB SPI Flash Map (Puya P25Q40H)</h2>
+      <table>
+        <thead>
+          <tr><th>Range</th><th>Size</th><th>Region Role</th><th>oh102 Access Policy</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>0x00000-0x1FFFF</code></td><td>128 KiB</td><td>VIA <code>VL822 06D4</code> header, code, factory block</td><td><strong>Hard-Blocked (Read-Only)</strong></td></tr>
+          <tr><td><code>0x20000-0x27FFF</code></td><td>32 KiB</td><td>VIA <code>VL103</code> Active Bank (<strong>FW1</strong>), CRC at <code>0x27FFE</code></td><td>Guarded write / restore</td></tr>
+          <tr><td><code>0x28000-0x2FFFF</code></td><td>32 KiB</td><td>VIA <code>VL103</code> Fallback Bank (<strong>FW2</strong>), <code>0xFF</code> stock</td><td>Auto-mirrored stock contingency</td></tr>
+          <tr><td><code>0x30000-0x7FFFF</code></td><td>320 KiB</td><td>Erased tail (<code>100% 0xFF</code>; Realtek bridge not stored here)</td><td><strong>Hard-Blocked (Read-Only)</strong></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="findings">
+      <h2>Key VL103 (138.81.2.38) 8051 Findings &amp; 4K60 HDR10 Proof</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>1. Sink-First DRP Race (0x18FB)</h3>
+          <p>Stock <code>138.81.2.38</code> keeps Port A in <code>Unattached.SNK</code> (<code>0x44=0x04, 0x45=0x03</code>) even when external PD power is negotiated on Port B.</p>
+        </div>
+        <div class="card">
+          <h3>2. 300 ms HPD-Enable Gate (0x1451)</h3>
+          <p><code>DP Configure</code> waits 300 ms before setting <code>XDATA[0x0070].7 = 1</code>; stock <code>0x1451-0x1457</code> clears <code>bit 0x1B</code> and drops pending <code>DP Attention</code> during that window.</p>
+        </div>
+        <div class="card">
+          <h3>3. DP 1.4 HBR3 4K@60Hz HDR10</h3>
+          <p>Physically verified on Linux DPCD and Windows 11 (<code>593.41 MHz</code>, <code>YCbCr 4:2:2 10 bpc</code>, <code>HDR10 PQ / BT.2020</code>, <code>LPCM 5.1</code>) alongside 10 Gbps USB 3.2.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="quickstart">
+      <h2>Quickstart</h2>
+      <pre><code>git clone https://github.com/gabireze/baseus-bs-oh102-research.git
+cd baseus-bs-oh102-research
+pip install -e ".[dev]"
+pytest -v
+
+# Read-only double-verified 512 KiB backup (Windows)
+oh102 dump --output backups/my-bs-oh102-512k.bin
+oh102 inspect backups/my-bs-oh102-512k.bin
+oh102 verify backups/my-bs-oh102-512k.bin --profile pd-dp-fixes</code></pre>
+    </section>
+
+    <section id="faq">
+      <h2>Frequently Asked Questions</h2>
+      <h3>What chips are inside the Baseus BS-OH102 (StarJoy 8-in-1)?</h3>
+      <p>VIA Labs <code>VL822</code> (<code>06D4</code>), VIA Labs <code>VL103</code> (FW <code>138.81.2.38</code>), Puya <code>P25Q40H</code> (512 KiB SPI), Realtek <code>"Dp1.4"</code> (FW <code>2.0</code>, SST), ASIX <code>AX88179A</code>, and Terminus <code>FE1.1s</code>.</p>
+      <h3>Does the Baseus BS-OH102 support 4K@60Hz 10-bit HDR10 and 10 Gbps USB 3.2 simultaneously?</h3>
+      <p>Yes. Pin Assignment D allocates two HBR3 lanes (12.96 Gbps payload) for 4K@60Hz 10-bit HDR10 (11.87 Gbps) while keeping two SuperSpeed lanes free for 10 Gbps USB 3.2 Gen 2.</p>
+      <h3>Does this repository redistribute VIA Labs firmware binaries?</h3>
+      <p>No. Zero proprietary <code>.bin</code>, <code>.rom</code>, <code>.cab</code>, or vendor <code>.pdf</code> files exist in this repository. All tools operate on user-supplied dumps, and all 35 CI tests run on synthetic ROMs.</p>
+    </section>
+
+    <footer>
+      <p>MIT License · Copyright &copy; 2026 Gabriel de Rezende Gonçalves · <a href="https://github.com/gabireze/baseus-bs-oh102-research">GitHub Repository</a> · <a href="https://github.com/gabireze/baseus-bs-oh102-research/blob/main/SECURITY.md">Security &amp; Legal Policy</a></p>
+    </footer>
+  </div>
+</body>
+</html>

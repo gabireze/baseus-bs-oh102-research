@@ -10,7 +10,7 @@
 [![Zero Dependencies](https://img.shields.io/badge/runtime%20deps-0%20(stdlib%20only)-brightgreen)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-[Architecture](#hardware-architecture) · [SPI Flash Map](#shared-512-kib-spi-flash-map-puya-p25q40h) · [8051 Findings](#key-8051-firmware-findings-vl103-13881238) · [Quickstart](#installation--quickstart) · [Safety](#flashing-safety-invariants--limits) · [Docs](#technical-documentation)
+[Architecture](#hardware-architecture) · [SPI Flash Map](#shared-512-kib-spi-flash-map-puya-p25q40h) · [8051 Findings](#key-8051-firmware-findings-vl103-13881238) · [Quickstart](#installation--quickstart) · [FAQ](#frequently-asked-questions-faq) · [Safety](#flashing-safety-invariants--limits) · [Docs](#technical-documentation)
 
 [![Sponsored by GitAds](https://gitads.dev/v1/ad-serve?source=gabireze%2Fbaseus-bs-oh102-research%40github&report=1)](https://gitads.dev/v1/ad-track?source=gabireze%2Fbaseus-bs-oh102-research%40github)
 
@@ -240,6 +240,28 @@ Every write path in [`src/oh102_re/usb_spi.py`](src/oh102_re/usb_spi.py) enforce
 | WinUSB SPI transport + dual-bank `FW2` failover | **Physically Verified** | Canary cycle at `0x07F000` (`PP 2.62 ms`, `SE 18.89 ms`) + multiple full `FW1`/`FW2` flash & restore cycles on author's unit |
 | `0x18FB` DRP, `0x0F46` HPD Status, `0x1451` `300 ms` gate | **Physically & Statically Verified** | Root causes confirmed in `138.81.2.38` ROM analysis, live behavior, and `Sim8051` |
 | Standalone `pd-dp-fixes` & `pd-dp-fixes-15v5w` builds | **Static + `Sim8051` Verified** | Bit-for-bit reproducible against real stock dump + 35 offline `pytest` cases |
+
+---
+
+## Frequently Asked Questions (FAQ)
+
+### What chips are inside the Baseus BS-OH102 (StarJoy 8-in-1)?
+Physical USB, DPCD, and SPI inspection of the `VL822 REV_06D4` unit identified six active blocks: **VIA Labs `VL822`** (`2109:0822` + `2109:2822` + Billboard `2109:8818`), **VIA Labs `VL103`** (8051 USB-PD MCU, FW `138.81.2.38`), **Puya `P25Q40H`** (`512 KiB` shared SPI NOR flash), **Realtek `"Dp1.4"`** (OUI `00:E0:4C`, HW `0x30`, FW `2.0`, `RTD2172`-class SST DP-to-HDMI 2.0b bridge), **ASIX `AX88179A`** (`0B95:1790` Gigabit Ethernet), and **Terminus `FE1.1s`** (`1A40:0101` USB 2.0 hub).
+
+### Does the Baseus BS-OH102 support 4K@60Hz 10-bit HDR10 and 10 Gbps USB 3.2 simultaneously?
+Yes. Because it negotiates DisplayPort 1.4 **Pin Assignment D** (`HBR3 x 2 lanes` = `12.96 Gbps` payload), it was physically verified driving `3840x2160 @ 59.94 Hz YCbCr 4:2:2 10-bit HDR10 PQ / BT.2020` (`593.41 MHz`, `11.87 Gbps`) + `LPCM 5.1` audio at the same time as `10 Gbps` USB 3.2 Gen 2x1 and Gigabit Ethernet.
+
+### Does the Realtek DP-to-HDMI converter share the 512 KiB Puya P25Q40H SPI flash?
+No. Full `512 KiB` readouts prove that `0x30000-0x7FFFF` (`320 KiB`) is `100% 0xFF`. Only `VL822` (`0x00000-0x1FFFF`) and `VL103` (`FW1 0x20000-0x27FFF`, `FW2 0x28000-0x2FFFF`) reside on the `Puya P25Q40H`.
+
+### How can I read the 512 KiB SPI flash of a Baseus BS-OH102 without opening the enclosure?
+On Windows, the `VL822`'s internal USB Billboard device (`2109:8818`, Port 5) binds to the inbox `WINUSB` driver and exposes vendor control transfers for SPI `RDID (0x9F)`, `RDSR (0x05)`, `RDSR2 (0x35)`, and `READ (0x03)`. Running `oh102 dump --output backup.bin` performs a read-only double-verified `512 KiB` dump with zero driver installation.
+
+### What firmware bugs were discovered in stock `VL103 138.81.2.38`?
+Three behaviors were documented: (1) a Sink-first DRP loop at `0x18FB` that keeps Port A in `Unattached.SNK` even when external PD power is active on Port B; (2) a `300 ms` post-`DP Configure` HPD-enable gate (`XDATA[0x0070].7`) where stock `0x1451-0x1457` silently clears pending `DP Attention` (`bit 0x1B`); and (3) cached HPD High in `DP Status Update` (`0x0F46`) across rapid hot-replugs.
+
+### Does this repository distribute VIA Labs firmware binaries?
+No. Zero `.bin`, `.rom`, `.cab`, or vendor `.pdf` files exist in this repository. All tools operate on user-supplied dumps, and the `pytest` suite runs offline on synthetic in-memory ROMs.
 
 ---
 

@@ -1,0 +1,18 @@
+# Baseus BS-OH102 Hardware & Firmware Reverse-Engineering Research
+
+> Independent non-destructive hardware and firmware research for the Baseus BS-OH102 (StarJoy 8-in-1) USB-C Hub by Gabriel de Rezende Gonçalves (MIT License). Zero proprietary firmware binaries included.
+
+- Repository: https://github.com/gabireze/baseus-bs-oh102-research
+- Website: https://gabireze.github.io/baseus-bs-oh102-research/
+- Verified Hardware (Author's Unit): VIA Labs VL822 (REV_06D4, 2109:0822 + 2109:2822 + Billboard 2109:8818), VIA Labs VL103 (8051, FW 138.81.2.38, CRC-16/USB 0x6111, SHA-256 fedf2a43c9cf8b8dfbad6e773d9af59e6a5ff7417d53ce0b260d94f615e8fd56), Puya P25Q40H (512 KiB shared SPI NOR, JEDEC 856013), Realtek "Dp1.4" (OUI 00:E0:4C, HW 0x30, FW 2.0, SST DP 1.4 HBR3 x 2 lanes -> HDMI 2.0b 600 MHz, 4K@60Hz 10-bit HDR10 PQ/BT.2020 + LPCM 5.1), ASIX AX88179A (0B95:1790), Terminus FE1.1s (1A40:0101).
+- Key VL103 138.81.2.38 Findings:
+  1. Sink-first DRP attach policy at 0x18FB-0x1917 even when Port B external PD power is negotiated.
+  2. Silent 300 ms HPD-enable drop gate in XDATA[0x0070].7 at 0x1451-0x1457.
+  3. Cached HPD High in DP Status Update at 0x0F46.
+- Docs:
+  - https://github.com/gabireze/baseus-bs-oh102-research/blob/main/docs/01-hardware-architecture.md
+  - https://github.com/gabireze/baseus-bs-oh102-research/blob/main/docs/02-spi-flash-layout.md
+  - https://github.com/gabireze/baseus-bs-oh102-research/blob/main/docs/03-video-and-hdr-analysis.md
+  - https://github.com/gabireze/baseus-bs-oh102-research/blob/main/docs/04-vl103-8051-analysis.md
+  - https://github.com/gabireze/baseus-bs-oh102-research/blob/main/docs/05-spi-flashing-safety.md
+  - https://github.com/gabireze/baseus-bs-oh102-research/blob/main/docs/06-references.md

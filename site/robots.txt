@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://gabireze.github.io/baseus-bs-oh102-research/sitemap.xml
