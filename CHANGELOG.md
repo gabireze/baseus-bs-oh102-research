@@ -2,6 +2,27 @@
 
 All notable changes to `baseus-bs-oh102-research` (`oh102`) are documented in this file.
 
+## [0.1.2] - 2026-12-21
+
+Operational safety, atomic checkpoint telemetry, and API-hardening release. All generated firmware profiles remain **100% bit-for-bit identical** to `v0.1.0` and `v0.1.1`.
+
+### Fixed
+- **Accurate `final_known_state` on `FW2` and post-write interruptions:** `flash_vl103_guarded()` now transitions `final_known_state` to an explicit uncertain state and saves an atomic checkpoint **before** every destructive SPI operation (`stage2_fw2_stock_mirror`, `stage3_fw1_flash`, rollback, `stage3b_fw2_clear`), and marks `stage4_full_512k_audit` failures as `post_write_audit_failed_do_not_unplug`. Partial writes to `FW2` or `FW1` can no longer be reported as `unmodified_before_write`.
+- **Pre-flash CLI initialization logging:** `oh102 flash` and `oh102 restore` now persist structured JSON failure reports (`status: "failed_before_flash"`, `failed_stage: "cli_init_read_files"` or `"cli_init_winusb_open"`) if reading input files, discovering Billboard `2109:8818`, or opening WinUSB fails before entering `flash_vl103_guarded()`.
+
+### Security & Operational Reliability
+- **Atomic JSON checkpoint persistence:** Log files are written to a same-directory temporary file, flushed, `os.fsync()`'d, and promoted with `os.replace()`, preserving the last valid checkpoint on write failure or abrupt process termination.
+- **Preventive pre-write abort on unavailable `--log`:** If `--log` is requested and the destination is unavailable or unwritable before the first destructive SPI operation, flashing aborts preventively with `SafetyViolationError` and zero SPI writes.
+- **Input-file overwrite protection for `--log`:** `assert_log_path_safe()` refuses any `--log` path pointing to a directory or resolving to the same target as `--backup` or `--image` (including relative paths, case-equivalent Windows paths, and symlinks).
+- **Removed `approved_targets` from public Python API:** `flash_vl103_guarded()` no longer exposes an `approved_targets` override parameter; both CLI and public Python API strictly verify targets rebuilt from the stock `VL103 138.81.2.38` slice.
+- **Richer progress telemetry:** All checkpoints and final reports now include `operation_id` (UUID v4), `tool_version`, `started_at_utc`, `updated_at_utc`, `finished_at_utc`, `last_completed_stage`, `last_verified_region`, and `final_audit_status`.
+
+### Verification
+- Expanded offline test suite from 37 to **44 passing tests**, adding interruption tests for every stage (`cli_init_*`, `stage1_preflight`, `stage2_fw2_stock_mirror`, `stage3_fw1_flash`, `stage3b_fw2_clear`, `stage4_full_512k_audit`), `--log` collision/unavailability tests, `approved_targets` removal test, `finally:` disk-failure preservation test, and abrupt subprocess termination (`os._exit`) tests on virtual SPI memory.
+- Verified unchanged deterministic profile hashes against stock `VL103 138.81.2.38` (`CRC 0x6111`):
+  - `pd-dp-fixes`: `CRC 0x0AF3`, `SHA-256 9263bbd2dca7026de93753a493dd9f206bf6ba696f7b5953f14ddbcad86cdc8b`
+  - `pd-dp-fixes-15v5w`: `CRC 0x4D49`, `SHA-256 a5814f6fbb64b287a49786549b71ce51774dd7134e31d53b8cbb0659e69a304b`
+
 ## [0.1.1] - 2026-12-21
 
 Maintenance, packaging reliability, and flashing-safety hardening release. All generated firmware profiles remain **bit-for-bit identical** to `v0.1.0`.
