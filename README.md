@@ -87,7 +87,7 @@ flowchart LR
 | **Internal Billboard** | VIA Labs **Billboard** | `2109:8818` (Port 5, Class `0x11`, WinUSB SPI proxy) | Physical + Static |
 | **USB-C PD MCU** | VIA Labs **VL103** | MCS-51 (`8051`), FW `138.81.2.38`, `32 KiB`, `CRC-16/USB 0x6111` | Physical + Static + Sim |
 | **Shared SPI NOR** | Puya **P25Q40H** | `512 KiB` (4 Mbit), `JEDEC 85 60 13`, `SR1=0x00`, `SR2=0x00` | Physical |
-| **DP → HDMI Bridge** | **Realtek** (`RTD2172`-class) | OUI `00:E0:4C`, ID `"Dp1.4"`, HW `0x30`, FW `2.0`, SST, HDCP 1.4/2.3 | Physical (DPCD / Windows) |
+| **DP → HDMI Bridge** | **Realtek** (inferred `RTD2172`-class) | OUI `00:E0:4C`, ID `"Dp1.4"`, HW `0x30`, FW `2.0`, SST, HDCP 1.4/2.3 | Physical (DPCD / Windows); part number inferred, chip marking not read |
 | **Gigabit Ethernet** | **ASIX AX88179A** | `0B95:1790`, 5 Gbps, CDC-NCM / vendor (`184 mA`) | Physical |
 | **Aux USB 2.0 Hub** | **Terminus FE1.1s** | `1A40:0101`, 480 Mbps (`100 mA`) | Physical |
 
@@ -137,7 +137,10 @@ pytest -v
 ```
 
 > [!NOTE]
-> All offline tools (`inspect`, `verify`, `build`, `pytest`) run identically on **Linux, macOS, and Windows**. Direct SPI access (`dump`, `flash`, `restore`) uses native Windows `winusb.dll` over the hub's internal Billboard interface (`2109:8818`).
+> All offline tools (`inspect`, `verify`, `build`, `pytest`) run identically on **Linux, macOS, and Windows**. Direct SPI access (`dump`, `flash`, `restore`) uses native Windows `winusb.dll` over the hub's internal Billboard interface (`2109:8818`). Tool portability is not the same as physical hub compatibility: measured host results are listed in [docs/07](docs/07-bandwidth-power-and-host-validation.md).
+
+> [!NOTE]
+> **Scope of the "zero proprietary binaries" guarantee:** CI fails if any tracked file (at any depth) has a `.bin`, `.rom`, `.cab`, `.hex`, `.img`, or `.pdf` extension, or is exactly `32 KiB` or `512 KiB` (the size of a `VL103` image or a full SPI dump). This is a strong guard against accidental commits, not a formal proof that no third-party bytes exist anywhere in the repository. Hook-site byte signatures (a few bytes each) appear in the assembly sources so the patcher can verify it is touching the expected stock code.
 
 ### Step 1 — Read-Only Double-Verified 512 KiB SPI Backup (Windows)
 
@@ -243,6 +246,16 @@ Every write path in [`src/oh102_re/usb_spi.py`](src/oh102_re/usb_spi.py) enforce
 | WinUSB SPI transport + dual-bank `FW2` failover | **Physically Verified** | Canary cycle at `0x07F000` (`PP 2.62 ms`, `SE 18.89 ms`) + multiple full `FW1`/`FW2` flash & restore cycles on author's unit |
 | `0x18FB` DRP, `0x0F46` HPD Status, `0x1451` `300 ms` gate | **Physically & Statically Verified** | Root causes confirmed in `138.81.2.38` ROM analysis, live behavior, and `Sim8051` |
 | Standalone `pd-dp-fixes` & `pd-dp-fixes-15v5w` builds | **Static + `Sim8051` Verified** | Bit-for-bit reproducible against real stock dump + 179 offline `pytest` cases (incl. 96 fault-injection scenarios) |
+
+---
+
+### Sample Size & Evidence Limits
+
+- All physical measurements come from **one** Baseus BS-OH102 unit (`VL822 06D4`, `VL103 138.81.2.38`). Other production batches may differ.
+- Repeated-run figures are reported as absolute counts (e.g. `121/121` stability samples, `15` power samples per condition). A pass on one unit shows feasibility, not population-level reliability.
+- HDR color fidelity was judged visually and through OS telemetry (`DisplayConfig`, `DXGI`, `NVAPI`), not with an HDMI protocol analyzer or colorimeter.
+- No USB-PD CC-line capture was taken; PD conclusions come from static analysis, `Sim8051`, and observed host behavior.
+- Sanitized primary evidence (EDID, DPCD, OS telemetry, benchmark summaries, flash-log summaries) is published in [`evidence/`](evidence/README.md).
 
 ---
 
