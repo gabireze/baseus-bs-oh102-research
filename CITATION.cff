@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+title: "Baseus BS-OH102 — Hardware & Firmware Reverse-Engineering Research"
+message: "If you reference this hardware research, SPI layout, or 8051 analysis, please cite it as below."
+type: software
+authors:
+  - family-names: "de Rezende Gonçalves"
+    given-names: "Gabriel"
+repository-code: "https://github.com/gabireze/baseus-bs-oh102-research"
+license: MIT
+version: "0.1.0"
+date-released: "2026-12-21"
+keywords:
+  - baseus
+  - bs-oh102
+  - reverse-engineering
+  - usb-c
+  - usb-pd
+  - displayport-alt-mode
+  - vl103
+  - vl822
+  - 8051
+  - spi-flash
