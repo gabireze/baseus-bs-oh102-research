@@ -2,6 +2,24 @@
 
 All notable changes to `baseus-bs-oh102-research` (`oh102`) are documented in this file.
 
+## [0.1.4] - 2026-12-21
+
+Maintenance and intermediate-checkpoint interruption-safety release. No firmware, 8051 assembly, hook, offset, USB-PD, or CRC changes were made; all generated firmware profiles remain **100% bit-for-bit identical** to `v0.1.0`, `v0.1.1`, `v0.1.2`, and `v0.1.3`.
+
+### Fixed
+- **Prevented swallowed `KeyboardInterrupt` during intermediate checkpoints:** Separated ordinary telemetry I/O errors (`except Exception`) from voluntary `Ctrl+C` (`except KeyboardInterrupt`) in `_persist_report_safely()` via an explicit `suppress_interrupt` context flag (default `False`).
+  - **Safe cancellation after `FW2` verification:** Pressing `Ctrl+C` during the post-`FW2` checkpoint now halts cleanly before `FW1` (`status: "interrupted"`, `failed_stage: "stage2_fw2_stock_mirror"`, `final_known_state: "fw2_stock_verified_fw1_unchanged"`, zero operations on `FW1`, CLI exit code `130`).
+  - **Safe cancellation before optional `FW2` clear during `restore --clear-fw2`:** Pressing `Ctrl+C` during the post-`FW1` restore checkpoint now halts cleanly before `stage3b_fw2_clear` (`status: "interrupted"`, `failed_stage: "stage3_fw1_flash"`, `final_known_state: "fw1_stock_verified_fw2_preserved"`, `FW2` preserved intact, CLI exit code `130`).
+- **Context-aware `finally:` and rollback teardown:** `suppress_interrupt=True` is now used only when an exception or primary `KeyboardInterrupt` is already in flight (preventing secondary interrupts or disk failures from masking the primary error or entering recursive writes), while a first `KeyboardInterrupt` during final success persistence still propagates without discarding Stage 4 verification evidence.
+- **Post-replace temp cleanup guard:** `_persist_report_atomic()` tracks `replaced` so a post-`os.replace()` interrupt never attempts to unlink an already-promoted temp file.
+
+### Verification
+- Expanded offline test suite from 53 to **70 passing tests** (+17 new tests), permanently incorporating all independent Codex audit scenarios (`mandatory_io`, `optional_kbd`, `restore_kbd`, `fw1_program_kbd`), `KeyboardInterrupt` across every checkpoint boundary, combined double-interrupt/rollback/storage-failure tests, fine-grained `fsync`/`replace` atomicity tests, and isolated CLI subprocess exit-code `130` tests.
+- Confirmed **0 of 8 failures** on the unmodified independent audit suite (`auditar-checkpoint-013.py`).
+- Verified unchanged deterministic profile hashes against stock `VL103 138.81.2.38` (`CRC 0x6111`):
+  - `pd-dp-fixes`: `CRC 0x0AF3`, `SHA-256 9263bbd2dca7026de93753a493dd9f206bf6ba696f7b5953f14ddbcad86cdc8b`
+  - `pd-dp-fixes-15v5w`: `CRC 0x4D49`, `SHA-256 a5814f6fbb64b287a49786549b71ce51774dd7134e31d53b8cbb0659e69a304b`
+
 ## [0.1.3] - 2026-12-21
 
 Maintenance, transactional checkpoint, and interruption-safety release. No firmware, assembly, hook, offset, or CRC changes were made; all generated firmware profiles remain **100% bit-for-bit identical** to `v0.1.0`, `v0.1.1`, and `v0.1.2`.

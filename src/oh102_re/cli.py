@@ -110,7 +110,7 @@ def _cmd_flash(args: argparse.Namespace) -> int:
         finished = _utc_now_iso()
         init_report["finished_at_utc"] = finished
         init_report["updated_at_utc"] = finished
-        _persist_report_safely(log_path, init_report, stage=init_stage)
+        _persist_report_safely(log_path, init_report, stage=init_stage, suppress_interrupt=True)
         raise
     except Exception as exc:
         init_report["status"] = "failed_before_flash"
@@ -119,7 +119,7 @@ def _cmd_flash(args: argparse.Namespace) -> int:
         finished = _utc_now_iso()
         init_report["finished_at_utc"] = finished
         init_report["updated_at_utc"] = finished
-        _persist_report_safely(log_path, init_report, stage=init_stage)
+        _persist_report_safely(log_path, init_report, stage=init_stage, suppress_interrupt=True)
         raise
 
     try:
@@ -177,7 +177,7 @@ def _cmd_restore(args: argparse.Namespace) -> int:
         finished = _utc_now_iso()
         init_report["finished_at_utc"] = finished
         init_report["updated_at_utc"] = finished
-        _persist_report_safely(log_path, init_report, stage=init_stage)
+        _persist_report_safely(log_path, init_report, stage=init_stage, suppress_interrupt=True)
         raise
     except Exception as exc:
         init_report["status"] = "failed_before_flash"
@@ -186,7 +186,7 @@ def _cmd_restore(args: argparse.Namespace) -> int:
         finished = _utc_now_iso()
         init_report["finished_at_utc"] = finished
         init_report["updated_at_utc"] = finished
-        _persist_report_safely(log_path, init_report, stage=init_stage)
+        _persist_report_safely(log_path, init_report, stage=init_stage, suppress_interrupt=True)
         raise
 
     try:
