@@ -1,8 +1,8 @@
 # 07 — Concurrent Bandwidth, S3 Suspend/Resume & USB-PD Power Surplus Characterization
 
-This monograph documents physical, passive OS-level measurements of the **Baseus BS-OH102 (StarJoy 8-in-1)** operating under simultaneous **4K@60Hz DisplayPort Alt Mode (Pin Assignment D)**, **USB 3.2 SuperSpeed mass storage**, **ASIX `AX88179A` Gigabit Ethernet**, **Windows 11 S3 Suspend/Resume**, and **100 W USB-PD pass-through** on a high-draw laptop (`Lenovo Legion 5 15IAH7H`, Windows 11 Pro `10.0.26300`, NVIDIA RTX 3060 Laptop GPU).
+This monograph documents host measurements of the **Baseus BS-OH102 (StarJoy 8-in-1)** operating under simultaneous **4K@60Hz DisplayPort Alt Mode (Pin Assignment D)**, **USB 3.2 SuperSpeed mass storage**, **ASIX `AX88179A` Gigabit Ethernet**, **Windows 11 S3 Suspend/Resume**, and a **100 W source connected to PD-IN** on a high-draw laptop (`Lenovo Legion 5 15IAH7H`, Windows 11 Pro `10.0.26300`, NVIDIA RTX 3060 Laptop GPU).
 
-> **Measurement Discipline:** All metrics below were captured using passive read-only Windows OS APIs (`DisplayConfig`, `Get-PnpDevice`, `Get-NetAdapter`, `Get-Volume`, WMI `BatteryStatus`, `Get-WinEvent`, and read-only sequential volume reads with `0 bytes` written). No USB-PD CC wire analyzer was attached, so power measurements reflect OS-reported battery net charge/discharge rate (`mW`), not total negotiated USB-PD contract wattage.
+> **Scope.** One unit, last documented firmware state, no new SPI readback or CC trace. Windows storage tests used reads. The Mac benchmark wrote and removed a temporary file and generated HTTPS traffic.
 
 ---
 
@@ -56,11 +56,11 @@ With the hub loaded by **4K60 HDMI (`DELL P2725QE`) + `1 Gbps` Ethernet + `exFAT
 
 ---
 
-## 4. Interpreting OS Battery `ChargeRate` Under USB-PD Pass-Through (Controlled A/B Study)
+## 4. Interpreting OS Battery `ChargeRate` Under USB-PD Pass-Through (Battery observations)
 
 A common pitfall when benchmarking USB-C hubs on high-wattage laptops is mistaking Windows `BatteryStatus.ChargeRate` for the total USB-PD power delivered by the hub. On a gaming laptop (`Lenovo Legion 5 15IAH7H`, normally shipped with a `300 W` DC adapter), an active `100 W` USB-C PD source powers the motherboard first and only routes the **residual surplus** into the battery.
 
-Controlled A/B measurements using the same **Baseus 100 W GaN (`CCXFK100CE`)** adapter (`15` samples / `30 s` each, `Lenovo` conservation mode ruled out via `powercfg /batteryreport` showing `100%` charges):
+The same Baseus 100 W charger supplied the direct and hub paths. Each active comparison used 15 battery samples over 30 seconds.
 
 | Configuration | Thermal / Power State | `PowerOnline` / `Charging` | OS Battery `ChargeRate` (Mean / Range) | Observed Capacity Delta |
 |---|---|---|---|---|
@@ -69,42 +69,56 @@ Controlled A/B measurements using the same **Baseus 100 W GaN (`CCXFK100CE`)** a
 | **Via Baseus BS-OH102 PD-IN** | Performance (`SmartFanMode = 3`) | `15/15` / `15/15` | **`+0.37 W`** (`0–1.79 W`) | `0 mWh` (30 s) |
 | **Via Baseus BS-OH102 PD-IN** | Quiet (`Fn+Q` blue LED) | `15/15` / `15/15` | **`+1.24 W`** (`1.23–1.33 W`, steady) | `0 mWh` (30 s) |
 | **Via hub + Samsung 4K60 HDR TV** | Quiet (internal panel off) | `True` / `True` | **`+2.40 W` to `+3.03 W`** | Charging |
-| **Via hub during S3 Suspend (~70 s)** | S3 Sleep | `True` / `True` | Substantial sleep charge surplus | **`+560 mWh` (`68% → 69%`)** |
+| **Via hub across S3 snapshots (~70 s)** | S3 Sleep | `True` / `True` | Substantial sleep charge surplus | **`+560 mWh` (`68% → 69%`)** |
 
-**Methodological Takeaway:**
-- The hub's internal draw + `VL103` power reserve reduces active-use battery surplus by roughly `~0.8 W` under heavy laptop load (`1.20 W` direct vs `0.37 W` via hub in Performance mode), while lowering host thermal draw to Quiet mode immediately restores steady **`1.24 W`** (matching direct plug-in).
-- Turning off the laptop's internal panel raises surplus to **`2.40–3.03 W`**, and entering S3 sleep shifts power directly into the battery (**`+560 mWh`** in ~70 seconds).
-- Researchers evaluating USB-PD pass-through hubs should always measure **direct vs. hub A/B** and **active vs. sleep** states—or attach an inline USB-PD analyzer—rather than inferring USB-PD contract failures from active-use battery `ChargeRate` alone.
+**Measured on Windows 11.** The Legion 5 battery averaged 1.20 W direct and 0.37 W via the hub in performance mode. Quiet mode via the hub averaged 1.24 W. The 560 mWh gain spans the snapshots around S3, including transitions. Different modes and system loads prevent an equivalence or throttling verdict. A controlled comparison needs matched state of charge, load and temperature plus a power trace.
 
----
+## 5. MacBook Air M3 and cross-host evidence
 
-## 5. macOS `26.6.2` (Apple Silicon M3) Validation: Exact USB-PD PDO Tables, `1.774 Gbps` Concurrent Load, Sleep/Wake & HDMI Audio Caveat
+The following results apply to one BS-OH102 with `V7-SF-HPD2` (CRC `0x2076`). The Mac ran macOS 26.6.2. Direct connections bypassed the hub. [Published captures](../evidence/README.md) contain host observations. Each row lists what was checked, the outcome and the remaining limit.
 
-To complement Windows 11 telemetry—which does not expose raw negotiated USB-PD PDO menus—we ran a full passive validation campaign on a **MacBook Air 13-inch M3 (`Mac15,12`, `MXCR3LL/A`, Apple M3 8-core, 16 GB RAM, `macOS 26.6.2` build `25G83`, `Darwin 25.6.0`)** with the unit running `V7-SF-HPD2` (`CRC 0x2076`, which shares the exact `15.0 V >= 2.60 A` `5.0 W` power-reserve patch module used in `pd-dp-fixes-15v5w`). Sanitized JSON captures are in [`evidence/macos_01_*.json`..`macos_05_*.json`](../evidence/README.md).
+### USB-PD profiles reported by the Mac
 
-### A. Live `AppleSmartBattery.UsbHvcMenu` PDO Characterization Across Three Chargers
+[AppleSmartBattery menus](../evidence/macos_01_usb_pd_pdo_ab_matrix.json) list maximum current in **mA** at each voltage. A dash means the profile was absent. The host selected 20 V in all seven snapshots.
 
-| Charger (`SOP`) | Direct on Mac | Via Hub (`VL103` w/ `15 V` `5 W` patch) | `15.0 V` Direct → Hub | `20.0 V` Direct → Hub (Stock Reserve) |
-|---|---|---|---|---|
-| **Baseus 100 W (`CCXFK100CE`)** | `100 W` (`20 V @ 5.00 A`) | **`82 W`** (`20 V @ 4.10 A`, `SystemPowerIn = 40.78–41.08 W`) | `3.00 A` (`45 W`) → **`2.67 A` (`40.05 W`, −5 W)** | `5.00 A` → **`4.10 A`** *(−18 W stock)* |
-| **Dell 65 W (`LA65NM190`, `0x413C`)** | `65 W` (`20 V @ 3.25 A`) | **`54 W`** (`20 V @ 2.70 A`, hot-swap zero drop) | `3.00 A` (`45 W`) → **`2.67 A` (`40.05 W`, −5 W)** | `3.25 A` → **`2.70 A`** *(−11 W stock)* |
-| **Nintendo OEM 60 W (`0x057E:0x206B`)** | `60 W` (`20 V @ 3.00 A`) | **`49 W`** (`20 V @ 2.45 A`) | `3.00 A` (`45 W`) → **`2.67 A` (`40.05 W`, −5 W)** | `3.00 A` → **`2.45 A`** *(−11 W stock)* |
+| ID | Supply and connection | 5 V | 9 V | 12 V | 15 V | 20 V | Available at 20 V |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| P1 | Baseus 100 W direct | 3000 | 3000 | 3000 | 3000 | 5000 | 100 W |
+| P2 | Baseus added after hub attachment | 100 | 1000 | 1500 | 2670 | 4100 | 82 W |
+| P3 | Baseus powering hub before replug | 100 | 1000 | 1500 | 2670 | 4100 | 82 W |
+| P4 | Dell 65 W direct | 3000 | 3000 | — | 3000 | 3250 | 65 W |
+| P5 | Dell via hub, settled | 800 | 1780 | — | 2670 | 2700 | 54 W |
+| P6 | Nintendo 60 W direct | 3000 | 3000 | — | 3000 | 3000 | 60 W |
+| P7 | Nintendo via hub | 800 | 1780 | — | 2670 | 2450 | 49 W |
 
-**Key PD Findings (`Physically Verified`):**
-1. **Stock `VL103 138.81.2.38` reserve scaling revealed:** On unmodified rails (`5/9/12/20 V`), stock `VL103 138.81.2.38` deducts **`18 W`** from `100 W` adapters (`100 → 82 W`) and **`11 W`** from `60–65 W` adapters (`65 → 54 W`, `60 → 49 W`).
-2. **Direct silicon verification of the `5.0 W` `15.0 V` reserve patch:** Across all three chargers (`100 W`, `65 W`, `60 W`), `15.0 V` advertised exactly **`2,670 mA` (`40.05 W`)** instead of stock `1,800 mA` (`27 W`) or `2,260 mA` (`34 W`).
-3. **Live `SOP Discover Identity` & HPD cleanliness (`IOPortTransportStateCC` / `IOPortTransportStateDisplayPort`):** Bus-powered mode reported `0x2109:0x0103` (stock VIA Labs `VL103`); pre-powered `100 W` cold attach reported `0x057E:0x2062` (accepted cleanly by macOS 26); and with HDMI unplugged, `HPDAsserted = False` and `DP Active = False` (no phantom display).
+**Measured.** P2 and P3 show 82 W available, with system input of 41.083 W and 40.776 W respectively and charging active. P7 shows 49 W available with charging inactive at that instant. Battery charge rate, system input and profile maximum are separate quantities.
 
-### B. macOS Concurrent Load (`4K@60Hz HBR3 × 2` + USB 3.2 + Gigabit Ethernet), Sleep/Wake & SD/TF Reader
+**Derived.** At 15 V the change from 3.00 to 2.67 A corresponds to 45.00 → 40.05 W, consistent with a nominal 5 W reserve. The 20 V differences of 18, 11 and 11 W describe available power. Actual hub dissipation and the console's selected contract remain unknown.
 
-- **All 3× USB-A ports at `5 Gb/s`:** Verified individually on distinct `VL822` downstream ports (`0x00210000`, `0x00220000`, `0x00230000`).
-- **SD / microSD reader (`Genesys Logic 05E3:0749`):** Identified behind `Terminus FE1.1s` Port 3 (`0x00143000`) at `480 Mb/s`, dynamic card-detect enumeration, strictly single-LUN (both SD `4.1 GB` and microSD `7.9 GB` verified alone and in both simultaneous insertion orders).
-- **Concurrent benchmark (`F_NOCACHE` USB 3.2 read/write + 4-stream HTTPS on `en5` + Dell `3840×2160 @ 60 Hz HBR3 × 2` + Baseus 100 W `82 W`):**
-  - Isolated USB write (`512 MiB`, `F_NOCACHE`): **`71.35 MB/s`**; isolated read: **`153.19 MB/s`**; isolated Ethernet (`en5`): **`846.48 Mbps`** RX (`792.96 Mbps` HTTP, `0` errors).
-  - **Concurrent (`1.5 GiB` USB read + 4-stream HTTPS Ethernet + 4K60 HDMI):** **`157.24 MB/s` USB + `515.99 Mbps` Ethernet = `~1.774 Gbps`**, `10/10` DP `HBR3 × 2` samples OK, `0` RX/TX errors, `SystemPowerIn = 39.41 W`.
-- **Real Sleep / Wake (`pmset -g log`):** `Entering Sleep state` → `Wake from Deep Idle [CDNVA]` restored `6/6` USB devices, Dell 4K60, `en5` `1000baseT` + `ping 1.1.1.1` OK, mounted USB drive, and gained **`+113 mAh`** (`80% → 83%`).
+**Hypothesis.** The higher-rated supply yielded lower limits at 5 and 9 V. A source-dependent reserve policy could explain this. Testing other supplies with matching menus would help isolate the cause.
 
-### C. Samsung 4K@60Hz HDR10 (`SAM7226`) & macOS 26 Apple Silicon HDMI Audio Limitation
+### Evidence matrix and limits
 
-- **Video (`PASS`):** `SAM7222 → SAM7226` at `3840 × 2160 @ 60.00 Hz` (`HBR3 × 2`), macOS HDR enabled (`NSScreen maxPotentialEDR: 1 → 10`) with visually normal colors on TV and Mac.
-- **HDMI Audio on macOS 26 (`FAIL — OS/Driver Caveat`):** CoreAudio enumerated `SAMSUNG` (`coreaudio_device_type_hdmi`), but playback failed after `10 s` with `Error: AudioQueueStart failed ('stop')` (`HALS_IOContext_Legacy_Impl::StartIOThread Error: 1937010544`), `DCPAVAudioDriver` `clock domain = 1835100526` (`'mcln'`), and stale `device UID` prefix `4C2D2272` (`SAM7222`). Failed across all 6 tested combinations (`6ch/48kHz/24-bit`, `6ch/44.1kHz/24-bit`, `2ch/44.1kHz/20-bit`, post-`killall coreaudiod`, `2ch/48kHz/16-bit @ 60 Hz` and `@ 30 Hz`, plus HDR off and bus-powered stock `Sink` `0x2109:0x0103`), matching the Apple Silicon `DCPAVAudioDriver` signature in [Apple Developer Forums thread 845929](https://developer.apple.com/forums/thread/845929) (`FB25041393`). Note that the exact same hub, HDMI cable, and Samsung TV output working HDMI audio on Windows 11 and Switch 2.
+| Host and condition | Check | Outcome and evidence | Confidence and follow-up |
+| --- | --- | --- | --- |
+| M3, no PD-IN, with and without HDMI | SOP and display detection | [VIA 2109:0103](../evidence/macos_01_usb_pd_pdo_ab_matrix.json), DP active only with HDMI | Observed in host snapshots |
+| M3, Baseus before attach | 4K60 under dock identity | [057E:2062 and active DP](../evidence/macos_01_usb_pd_pdo_ab_matrix.json) | Observed. The public P2 power record lacks a paired SOP field. Repeat both orders to compare identities |
+| M3, Nintendo PD-IN without HDMI | Phantom display | [2109:0103, DP inactive](../evidence/macos_01_usb_pd_pdo_ab_matrix.json) | Observed. Presence of PD-IN alone does not predict identity |
+| M3, individual USB-A ports and alternating cards | Link speed and card selection | [Three 5 Gb/s links, Genesys 05E3:0749 at 480 Mb/s](../evidence/macos_02_usb_topology_and_sd_reader.json) | Observed. The first card remained available in both orders tested |
+| M3, Baseus 100 W and Dell 4K60 | Concurrent I/O | [157.24 MB/s USB, 515.99 Mbps interface RX, 478.33 Mbps HTTP](../evidence/macos_03_benchmark_concurrent_4k60_usb_ethernet.json) | Observed. Internet variance leaves contention unresolved |
+| M3, same load across sleep | Device recovery | [Six USB nodes before and after, 2995 → 3108 mAh](../evidence/macos_04_sleep_wake.json) | Observed over 197 s including transitions. Counts alone cannot establish identical devices |
+| M3, Samsung with Baseus 100 W | Active HDR10 | [4K60, SAM7222 → SAM7226, EDR current 1, potential 10](../evidence/macos_05_samsung_hdr10_and_dcpav_audio.json) | Inconclusive. Colors looked normal. Confirm the input signal at the TV during HDR playback |
+| M3, Samsung, power order per trial unavailable | HDMI playback | [Six failures, error 1937010544](../evidence/macos_05_samsung_hdr10_and_dcpav_audio.json) | Observed failure. Cause unresolved |
+| Legion 5, Windows 11, Baseus 100 W | Battery and resume | [Direct and hub samples](../evidence/README.md), [S3 events](../evidence/s3_suspend_03_power_events.json) | Charging observed. No on-wire PD measurement |
+| Legion 5, Samsung after HDMI replug | HDR and audio | [10-bit HDR enabled](../evidence/samsung_tv_02_hdr10_edid_7226.json) and audible playback reported | Observed after replug. First connection was SDR |
+
+### Interpretation and next controls
+
+- **Windows.** The [combined run](../evidence/benchmark_concurrent_4k60_usb_ethernet.json) recorded 149.54 MB/s storage reads and 794.76 Mbps network traffic with 4K60. Repeat the battery comparison separately from the throughput benchmark.
+
+- **Throughput.** The benchmark wrote and removed a 512 MiB temporary file. Isolated write/read rates were 71.35/153.19 MB/s. Interface RX fell from 846.48 to 515.99 Mbps with concurrent reads. The approximate 1.774 Gbps combines averages over overlapping 10.243 s USB and 10.035 s network windows. The report summarizes ten good HBR3 × 2 samples and zero interface errors. Repeat five times per condition against a local server with the same display mode.
+- **Resume.** The battery gained 113 mAh between snapshots. Repeat ten cycles and compare device identity, ports, link speeds, mounts, display and network after each wake.
+- **Audio.** CoreAudio enumerated Samsung, but all six playback attempts failed at `AudioQueueStart` (including stereo at 48 kHz at both 60 and 30 Hz). Working audio on Windows and Switch 2 narrows the investigation. A driver, TV, converter or firmware interaction remains possible. Compare another adapter with the same Mac, TV and cable, then another TV with this hub. Record audible output, format, power order and SOP together. The forum reference is context only.
+- **Identity.** A host snapshot cannot distinguish cached values from fresh negotiation. Capture CC traffic before attributing timing or message order to firmware.
+
+Run `python -m pytest -q tests/test_host_evidence.py` to check the published profiles, rates, sleep interval and diagnostics offline.
