@@ -8,6 +8,7 @@ do not match the verified Baseus BS-OH102 VL103 138.81.2.38 baseline (unless
 from __future__ import annotations
 
 from dataclasses import dataclass
+from importlib import resources
 from pathlib import Path
 from typing import Dict, Tuple
 
@@ -135,8 +136,15 @@ PROFILES: Dict[str, ProfileSpec] = {
 }
 
 
+def load_asm_source(filename: str, firmware_dir: Path | None = None) -> str:
+    """Load an 8051 assembly source from an explicit dir or bundled package data."""
+    if firmware_dir is not None:
+        return (firmware_dir / filename).read_text(encoding="utf-8")
+    return resources.files(__package__).joinpath("asm", filename).read_text(encoding="utf-8")
+
+
 def default_firmware_dir() -> Path:
-    """Locate the repository's `firmware/vl103_138_81_2_38` directory."""
+    """Locate the repository's `firmware/vl103_138_81_2_38` directory when running from a git checkout."""
     pkg_root = Path(__file__).resolve().parents[2]
     candidate = pkg_root / "firmware" / "vl103_138_81_2_38"
     if candidate.is_dir():
@@ -219,10 +227,9 @@ def build_profile(
             "output_crc16_usb": validation["crc16_usb"],
         }
 
-    fw_dir = firmware_dir or default_firmware_dir()
-    asm_path = fw_dir / profile.asm_filename
+    asm_text = load_asm_source(profile.asm_filename, firmware_dir=firmware_dir)
     overlay, labels = assemble(
-        asm_path.read_text(encoding="utf-8"),
+        asm_text,
         allowed_ranges=((VL103_CAVE_START, VL103_CAVE_END),),
     )
 

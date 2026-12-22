@@ -218,16 +218,17 @@ oh102 restore --backup backups/my-bs-oh102-512k.bin \
 
 ## Flashing Safety Invariants & Limits
 
-Every write path in [`src/oh102_re/usb_spi.py`](src/oh102_re/usb_spi.py) enforces six non-bypassable checks:
+Every write path in [`src/oh102_re/usb_spi.py`](src/oh102_re/usb_spi.py) enforces seven non-bypassable checks:
 
 1. **Strict USB Device & Parent Match:** Requires `2109:8818` bound to `WINUSB`, interface descriptor `09 04 00 00 00 11`, and parent hub hardware ID containing `VID_2109&PID_2822&REV_06D4`.
 2. **Strict SPI Flash & Protection Check:** Requires `JEDEC == 85 60 13` (`Puya P25Q40H`) and `SR1 == 0x00, SR2 == 0x00`.
 3. **Hard Address Lock `[0x20000, 0x30000)`:** Refuses any erase or program inside `VL822` (`0x00000–0x1FFFF`) or the unused tail (`0x30000–0x7FFFF`).
 4. **Full `512 KiB` Preflight Check:** Verifies live `VL822` bytes match your factory backup and `0x30000–0x7FFFF` is `100% 0xFF` before touching any byte.
-5. **Dual-Bank `FW2` Stock Contingency First:** Mirrors verified stock `138.81.2.38` into `FW2` (`0x28000–0x2FFFF`) and verifies 100% readback **before** erasing `FW1`.
-6. **Per-Sector Verification, Auto-Rollback & Post-Flash `512 KiB` Audit:** Verifies every 4 KiB sector, automatically restores stock `FW1` on write error, and runs a complete `512 KiB` readback audit (`ALL_CHECKS_PASSED = true`).
+5. **Strict Approved-Image SHA-256 Check:** Deterministically rebuilds the authorized profiles (`identity-check`, `pd-dp-fixes`, `pd-dp-fixes-15v5w`) from the verified stock `VL103` slice and requires the target image bytes to match one of those exact SHA-256 digests (arbitrary CRC-valid binaries are rejected).
+6. **Dual-Bank `FW2` Stock Contingency First:** Mirrors verified stock `138.81.2.38` into `FW2` (`0x28000–0x2FFFF`) and verifies 100% readback **before** erasing `FW1`.
+7. **Per-Sector Verification, Auto-Rollback, Telemetry Persistence & Full `512 KiB` Audit:** Verifies every 4 KiB sector, attempts automatic rollback of `FW1` to stock on write error, persists structured failure/rollback telemetry to `--log` inside `finally:` without masking the original exception, and runs a complete `512 KiB` readback audit (`ALL_CHECKS_PASSED = true`).
 
-> **Residual Hardware Limit:** Dual-bank `FW2` failover protects against interrupted writes / invalid `CRC-16/USB` in `FW1`, **not** against a CRC-valid firmware image that deadlocks after boot. An external 3.3 V SPI programmer (`CH341A` verified for 3.3 V logic + SOIC-8 test clip) remains the only unconditional hardware recovery method.
+> **Residual Hardware & Recovery Limits:** Dual-bank `FW2` failover protects against interrupted writes or invalid `CRC-16/USB` in `FW1`, **not** against a CRC-valid firmware image that deadlocks after boot, power loss during recovery, or loss of USB Billboard (`2109:8818`) reachability. An external 3.3 V SPI programmer (`CH341A` verified for 3.3 V logic + SOIC-8 test clip) provides a USB-independent hardware recovery path, still subject to the electrical integrity of the PCB, power rails, and SPI flash IC. Neither WinUSB rollback nor external SPI programming is an unconditional guarantee of recovery.
 
 ---
 
@@ -239,7 +240,7 @@ Every write path in [`src/oh102_re/usb_spi.py`](src/oh102_re/usb_spi.py) enforce
 | 4K@60Hz 10-bit HDR10 / HLG + LPCM 5.1 video path | **Physically Verified** | Realtek `"Dp1.4"` FW `2.0` (`593.41 MHz`, `YCbCr 4:2:2 10 bpc`, `ST.2084` / `BT.2020`) |
 | WinUSB SPI transport + dual-bank `FW2` failover | **Physically Verified** | Canary cycle at `0x07F000` (`PP 2.62 ms`, `SE 18.89 ms`) + multiple full `FW1`/`FW2` flash & restore cycles on author's unit |
 | `0x18FB` DRP, `0x0F46` HPD Status, `0x1451` `300 ms` gate | **Physically & Statically Verified** | Root causes confirmed in `138.81.2.38` ROM analysis, live behavior, and `Sim8051` |
-| Standalone `pd-dp-fixes` & `pd-dp-fixes-15v5w` builds | **Static + `Sim8051` Verified** | Bit-for-bit reproducible against real stock dump + 35 offline `pytest` cases |
+| Standalone `pd-dp-fixes` & `pd-dp-fixes-15v5w` builds | **Static + `Sim8051` Verified** | Bit-for-bit reproducible against real stock dump + 37 offline `pytest` cases |
 
 ---
 

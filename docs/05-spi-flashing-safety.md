@@ -38,19 +38,20 @@ Subsequent full dual-bank `FW2` stock mirror (`~2.4 s`) and `FW1` write cycles (
 
 ## 3. Hard Safety Invariants in `oh102 flash` / `oh102 restore`
 
-Every write path in [`src/oh102_re/usb_spi.py`](../src/oh102_re/usb_spi.py) enforces six non-bypassable guards:
+Every write path in [`src/oh102_re/usb_spi.py`](../src/oh102_re/usb_spi.py) enforces seven non-bypassable guards:
 
 1. **Strict Device & Parent Verification:** Requires `2109:8818` bound to `WINUSB`, interface descriptor `09 04 00 00 00 11`, AND parent hub hardware ID containing `VID_2109&PID_2822&REV_06D4`.
 2. **Strict Flash Identity & Status Check:** Requires `JEDEC == 85 60 13` (`Puya P25Q40H`) and `SR1 == 0x00, SR2 == 0x00`.
 3. **Hard Address Lock `[0x20000, 0x30000)`:** Both `assert_erase_address_allowed()` and `assert_program_address_allowed()` refuse any write to `VL822` (`0x00000–0x1FFFF`) or the unused tail (`0x30000–0x7FFFF`).
 4. **Preflight Backup Alignment:** Reads all `524,288` bytes live and verifies that `VL822` (`0x00000–0x1FFFF`) matches the user's verified 512 KiB factory backup and `0x30000–0x7FFFF` is `100% 0xFF`.
-5. **Dual-Bank `FW2` Stock Mirror First:** Mirrors verified stock `138.81.2.38` (`CRC 0x6111`) into `FW2` (`0x28000–0x2FFFF`) and verifies 100% readback **before** erasing `FW1` (`0x20000–0x27FFF`).
-6. **Per-Sector Verification + Auto-Rollback + Full 512 KiB Audit:** Verifies every 4 KiB sector immediately, automatically restores stock `FW1` if a write error occurs, and reads back the entire 512 KiB flash (`ALL_CHECKS_PASSED = true`) before instructing the user it is safe to unplug.
+5. **Strict Approved-Image SHA-256 Enforcement:** Before erasing or programming any sector, `flash_vl103_guarded()` deterministically rebuilds the approved repository profiles (`identity-check`, `pd-dp-fixes`, `pd-dp-fixes-15v5w`) from the verified stock `VL103` slice and requires an exact SHA-256 match. Arbitrary CRC-valid binaries are rejected.
+6. **Dual-Bank `FW2` Stock Mirror First:** Mirrors verified stock `138.81.2.38` (`CRC 0x6111`) into `FW2` (`0x28000–0x2FFFF`) and verifies 100% readback **before** erasing `FW1` (`0x20000–0x27FFF`).
+7. **Per-Sector Verification, Auto-Rollback, Failure Telemetry & Full 512 KiB Audit:** Verifies every 4 KiB sector immediately, attempts automatic rollback of `FW1` to stock if a write error occurs, persists structured failure and rollback metadata (`status`, `failed_stage`, `original_error`, `rollback_attempted`, `rollback_succeeded`, `secondary_rollback_error`, `final_known_state`) to `--log` in a `finally:` block without ever masking the original exception, and reads back the entire 512 KiB flash (`ALL_CHECKS_PASSED = true`) before signaling completion.
 
 ---
 
 ## 4. Residual Failure Modes & Recovery
 
-- **Power loss or USB disconnect mid-`FW1` write:** Mitigated by `FW2` stock mirror (`VL103` boot ROM falls back to `FW2` on invalid `FW1` CRC-16/USB).
-- **CRC-valid firmware deadlock after boot:** **NOT** mitigated by `FW2` failover! If `FW1` has a valid CRC-16/USB but hangs during early initialization, external recovery requires opening the enclosure and flashing the original 512 KiB backup directly onto the `Puya P25Q40H` SOIC-8 chip using a **3.3 V SPI programmer** (such as a 3.3 V-verified `CH341A` + SOIC-8 test clip and `flashrom`).
+- **Power loss or USB disconnect mid-`FW1` write:** Mitigated (not unconditionally guaranteed) by the `FW2` stock mirror (`VL103` boot ROM falls back to `FW2` on invalid `FW1` CRC-16/USB, provided power rails and flash contents outside `FW1` remain intact).
+- **CRC-valid firmware deadlock after boot or loss of Billboard `2109:8818`:** **NOT** mitigated by `FW2` failover or WinUSB restore! If `FW1` has a valid CRC-16/USB but hangs during early initialization, USB-independent recovery requires opening the enclosure and flashing the original 512 KiB backup directly onto the `Puya P25Q40H` SOIC-8 chip using a **3.3 V SPI programmer** (such as a 3.3 V-verified `CH341A` + SOIC-8 test clip and `flashrom`). External SPI recovery is still subject to the electrical integrity of the PCB, power rails, and SPI flash IC.
 - **Transient USB 2.0 enumeration glitch after heavy power/mode switching:** If Windows ever reports a transient `VID_0000&PID_0002` descriptor error on the USB 2.0 branch after moving the hub straight from an externally powered session, disconnect **all** cables (upstream host, PD-IN charger, HDMI) for ~10 seconds to fully discharge the hub's rails before reconnecting.
