@@ -75,3 +75,36 @@ Controlled A/B measurements using the same **Baseus 100 W GaN (`CCXFK100CE`)** a
 - The hub's internal draw + `VL103` power reserve reduces active-use battery surplus by roughly `~0.8 W` under heavy laptop load (`1.20 W` direct vs `0.37 W` via hub in Performance mode), while lowering host thermal draw to Quiet mode immediately restores steady **`1.24 W`** (matching direct plug-in).
 - Turning off the laptop's internal panel raises surplus to **`2.40–3.03 W`**, and entering S3 sleep shifts power directly into the battery (**`+560 mWh`** in ~70 seconds).
 - Researchers evaluating USB-PD pass-through hubs should always measure **direct vs. hub A/B** and **active vs. sleep** states—or attach an inline USB-PD analyzer—rather than inferring USB-PD contract failures from active-use battery `ChargeRate` alone.
+
+---
+
+## 5. macOS `26.6.2` (Apple Silicon M3) Validation: Exact USB-PD PDO Tables, `1.774 Gbps` Concurrent Load, Sleep/Wake & HDMI Audio Caveat
+
+To complement Windows 11 telemetry—which does not expose raw negotiated USB-PD PDO menus—we ran a full passive validation campaign on a **MacBook Air 13-inch M3 (`Mac15,12`, `MXCR3LL/A`, Apple M3 8-core, 16 GB RAM, `macOS 26.6.2` build `25G83`, `Darwin 25.6.0`)** with the unit running `V7-SF-HPD2` (`CRC 0x2076`, which shares the exact `15.0 V >= 2.60 A` `5.0 W` power-reserve patch module used in `pd-dp-fixes-15v5w`). Sanitized JSON captures are in [`evidence/macos_01_*.json`..`macos_05_*.json`](../evidence/README.md).
+
+### A. Live `AppleSmartBattery.UsbHvcMenu` PDO Characterization Across Three Chargers
+
+| Charger (`SOP`) | Direct on Mac | Via Hub (`VL103` w/ `15 V` `5 W` patch) | `15.0 V` Direct → Hub | `20.0 V` Direct → Hub (Stock Reserve) |
+|---|---|---|---|---|
+| **Baseus 100 W (`CCXFK100CE`)** | `100 W` (`20 V @ 5.00 A`) | **`82 W`** (`20 V @ 4.10 A`, `SystemPowerIn = 40.78–41.08 W`) | `3.00 A` (`45 W`) → **`2.67 A` (`40.05 W`, −5 W)** | `5.00 A` → **`4.10 A`** *(−18 W stock)* |
+| **Dell 65 W (`LA65NM190`, `0x413C`)** | `65 W` (`20 V @ 3.25 A`) | **`54 W`** (`20 V @ 2.70 A`, hot-swap zero drop) | `3.00 A` (`45 W`) → **`2.67 A` (`40.05 W`, −5 W)** | `3.25 A` → **`2.70 A`** *(−11 W stock)* |
+| **Nintendo OEM 60 W (`0x057E:0x206B`)** | `60 W` (`20 V @ 3.00 A`) | **`49 W`** (`20 V @ 2.45 A`) | `3.00 A` (`45 W`) → **`2.67 A` (`40.05 W`, −5 W)** | `3.00 A` → **`2.45 A`** *(−11 W stock)* |
+
+**Key PD Findings (`Physically Verified`):**
+1. **Stock `VL103 138.81.2.38` reserve scaling revealed:** On unmodified rails (`5/9/12/20 V`), stock `VL103 138.81.2.38` deducts **`18 W`** from `100 W` adapters (`100 → 82 W`) and **`11 W`** from `60–65 W` adapters (`65 → 54 W`, `60 → 49 W`).
+2. **Direct silicon verification of the `5.0 W` `15.0 V` reserve patch:** Across all three chargers (`100 W`, `65 W`, `60 W`), `15.0 V` advertised exactly **`2,670 mA` (`40.05 W`)** instead of stock `1,800 mA` (`27 W`) or `2,260 mA` (`34 W`).
+3. **Live `SOP Discover Identity` & HPD cleanliness (`IOPortTransportStateCC` / `IOPortTransportStateDisplayPort`):** Bus-powered mode reported `0x2109:0x0103` (stock VIA Labs `VL103`); pre-powered `100 W` cold attach reported `0x057E:0x2062` (accepted cleanly by macOS 26); and with HDMI unplugged, `HPDAsserted = False` and `DP Active = False` (no phantom display).
+
+### B. macOS Concurrent Load (`4K@60Hz HBR3 × 2` + USB 3.2 + Gigabit Ethernet), Sleep/Wake & SD/TF Reader
+
+- **All 3× USB-A ports at `5 Gb/s`:** Verified individually on distinct `VL822` downstream ports (`0x00210000`, `0x00220000`, `0x00230000`).
+- **SD / microSD reader (`Genesys Logic 05E3:0749`):** Identified behind `Terminus FE1.1s` Port 3 (`0x00143000`) at `480 Mb/s`, dynamic card-detect enumeration, strictly single-LUN (both SD `4.1 GB` and microSD `7.9 GB` verified alone and in both simultaneous insertion orders).
+- **Concurrent benchmark (`F_NOCACHE` USB 3.2 read/write + 4-stream HTTPS on `en5` + Dell `3840×2160 @ 60 Hz HBR3 × 2` + Baseus 100 W `82 W`):**
+  - Isolated USB write (`512 MiB`, `F_NOCACHE`): **`71.35 MB/s`**; isolated read: **`153.19 MB/s`**; isolated Ethernet (`en5`): **`846.48 Mbps`** RX (`792.96 Mbps` HTTP, `0` errors).
+  - **Concurrent (`1.5 GiB` USB read + 4-stream HTTPS Ethernet + 4K60 HDMI):** **`157.24 MB/s` USB + `515.99 Mbps` Ethernet = `~1.774 Gbps`**, `10/10` DP `HBR3 × 2` samples OK, `0` RX/TX errors, `SystemPowerIn = 39.41 W`.
+- **Real Sleep / Wake (`pmset -g log`):** `Entering Sleep state` → `Wake from Deep Idle [CDNVA]` restored `6/6` USB devices, Dell 4K60, `en5` `1000baseT` + `ping 1.1.1.1` OK, mounted USB drive, and gained **`+113 mAh`** (`80% → 83%`).
+
+### C. Samsung 4K@60Hz HDR10 (`SAM7226`) & macOS 26 Apple Silicon HDMI Audio Limitation
+
+- **Video (`PASS`):** `SAM7222 → SAM7226` at `3840 × 2160 @ 60.00 Hz` (`HBR3 × 2`), macOS HDR enabled (`NSScreen maxPotentialEDR: 1 → 10`) with visually normal colors on TV and Mac.
+- **HDMI Audio on macOS 26 (`FAIL — OS/Driver Caveat`):** CoreAudio enumerated `SAMSUNG` (`coreaudio_device_type_hdmi`), but playback failed after `10 s` with `Error: AudioQueueStart failed ('stop')` (`HALS_IOContext_Legacy_Impl::StartIOThread Error: 1937010544`), `DCPAVAudioDriver` `clock domain = 1835100526` (`'mcln'`), and stale `device UID` prefix `4C2D2272` (`SAM7222`). Failed across all 6 tested combinations (`6ch/48kHz/24-bit`, `6ch/44.1kHz/24-bit`, `2ch/44.1kHz/20-bit`, post-`killall coreaudiod`, `2ch/48kHz/16-bit @ 60 Hz` and `@ 30 Hz`, plus HDR off and bus-powered stock `Sink` `0x2109:0x0103`), matching the Apple Silicon `DCPAVAudioDriver` signature in [Apple Developer Forums thread 845929](https://developer.apple.com/forums/thread/845929) (`FB25041393`). Note that the exact same hub, HDMI cable, and Samsung TV output working HDMI audio on Windows 11 and Switch 2.

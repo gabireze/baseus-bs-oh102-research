@@ -38,13 +38,13 @@ This repository documents a complete, reproducible reverse-engineering study of 
 
 | Domain | Deliverables & Verified Results |
 |---|---|
-| **Hardware & Bus Topology** | Complete non-destructive identification of all 6 active blocks: **VIA Labs `VL822` (`06D4`)**, **VIA Labs `VL103` (`138.81.2.38`)**, **Puya `P25Q40H` (`512 KiB`)**, **Realtek `"Dp1.4"` (FW `2.0`)**, **ASIX `AX88179A`**, and **Terminus `FE1.1s`**. |
+| **Hardware & Bus Topology** | Complete non-destructive identification of all **7 active blocks**: **VIA Labs `VL822` (`06D4`)**, **VIA Labs `VL103` (`138.81.2.38`)**, **Puya `P25Q40H` (`512 KiB`)**, **Realtek `"Dp1.4"` (FW `2.0`)**, **ASIX `AX88179A`**, **Terminus `FE1.1s`**, and **Genesys Logic `05E3:0749`** (dynamic single-LUN SD/TF card reader on `FE1.1s` Port 3). |
 | **Shared SPI NOR Flash** | Exact `512 KiB` memory map (`VL822` `0x00000–0x1FFFF`, `VL103` dual-bank `FW1 0x20000–0x27FFF` / `FW2 0x28000–0x2FFFF`, erased `320 KiB` tail), `CRC-16/USB` verification (`0x6111` stock), and `SR1/SR2 = 0x00` status proof. |
 | **4K@60Hz HDR10 / Audio Proof** | Physical Linux (`DPCD` / `EDID` / `ELD`) and Windows 11 (`DisplayConfig` / `DXGI` / `NVAPI` / `WASAPI`) proof of simultaneous **DP 1.4 HBR3 × 2 lanes (`11.87 Gbps` / `12.96 Gbps`)** `3840×2160 @ 59.94 Hz YCbCr 4:2:2 10-bit HDR10 PQ / BT.2020`, **LPCM 5.1**, and **10 Gbps USB 3.2 Gen 2**. |
 | **8051 Firmware Reverse Engineering** | Identified three concrete USB-PD / DP Alt Mode root causes in stock `VL103 138.81.2.38`: Sink-first DRP policy (`0x18FB`), silent `300 ms` HPD-enable drop gate (`XDATA[0x0070].7` at `0x1451–0x1457`), and stale HPD High in `DP Status Update` (`0x0F46`). |
 | **Custom Embedded Toolchain** | Standalone 2-pass MCS-51 assembler (`asm8051`), deterministic 8051 CPU + VL103 PD TX FIFO simulator (`sim8051`), SHA-256-locked deterministic patch builder (`patcher`), and guarded WinUSB SPI engine (`usb_spi`). |
-| **Concurrent Bandwidth & Host Validation** | Physically verified simultaneous **`4K@60Hz` HDMI + `149.54 MB/s` USB 3.2 Gen 1 read + `794.76 Mbps` Gigabit Ethernet** (`~1.99 Gbps` combined, `0` errors), 10-minute stability (`121/121`), Windows 11 **S3 suspend/resume**, and controlled direct-vs-hub **100 W USB-PD power surplus A/B tests** (`+560 mWh` gained in ~70 s suspend). |
-| **Verification & CI Hygiene** | `183` offline `pytest` unit, simulation, fault-injection & **SDCC (`sdas8051`) / uCsim (`s51`) differential tests** running on **synthetic in-memory ROMs** across Linux & Windows (Python 3.10–3.13), plus automated CI enforcement of zero proprietary binaries. |
+| **Concurrent Bandwidth & Host Validation** | Physically verified on **Windows 11** (`149.54 MB/s` USB + `794.76 Mbps` Ethernet = `~1.99 Gbps` with 4K60 HDMI, 10-min soak `121/121`, S3 suspend/resume, `+560 mWh`) and **macOS `26.6.2` (Apple M3)** (`157.24 MB/s` USB + `515.99 Mbps` Ethernet = `~1.774 Gbps` with 4K60 HDMI, `0` errors, Sleep/Wake `+113 mAh`, exact 3-charger USB-PD PDO A/B tables `100→82 W` / `65→54 W` / `60→49 W` via `IORegistry`, 4K60 HDR10 `maxPotentialEDR=10`, and macOS 26 `DCPAVAudioDriver 1937010544` HDMI audio caveat). |
+| **Verification & CI Hygiene** | `183` offline `pytest` unit, simulation, fault-injection & **SDCC (`sdas8051`) / uCsim (`s51`) differential tests** running on **synthetic in-memory ROMs** across Linux, Windows & macOS (Python 3.10–3.13), plus automated CI enforcement of zero proprietary binaries. |
 
 ---
 
@@ -62,11 +62,13 @@ flowchart LR
         RTK["Realtek DP-to-HDMI 2.0b Bridge<br/>OUI 00:E0:4C · 'Dp1.4'<br/>HW 0x30 · FW 2.0 (SST)"]
         ASIX["ASIX AX88179A<br/>0B95:1790 · 5 Gbps<br/>Gigabit Ethernet (CDC-NCM)"]
         TERM["Terminus FE1.1s<br/>1A40:0101 · 480 Mbps<br/>4-Port USB 2.0 Hub"]
+        GL["Genesys Logic SD/TF<br/>05E3:0749 · bcd 0x1539<br/>480 Mbps · Single-LUN"]
     end
 
     HDMI["HDMI 2.0b Output<br/>4K@60Hz 10-bit HDR10 + LPCM 5.1"]
     RJ45["RJ45 Gigabit Ethernet"]
-    USB["USB-A / SD / TF Ports"]
+    USB["3× USB-A (5 Gbps)"]
+    SDTF["SD / microSD Slots"]
 
     Host <-->|"CC1/CC2 (USB-PD 3.0)"| VL103
     PDIn <-->|"Port B PD-IN"| VL103
@@ -75,7 +77,8 @@ flowchart LR
     VL103 <-->|"SPI 0x20000..0x2FFFF"| SPI
     VL822 <-->|"SPI 0x00000..0x1FFFF<br/>WinUSB Bridge (2109:8818)"| SPI
     VL822 --> ASIX --> RJ45
-    VL822 --> TERM --> USB
+    VL822 --> USB
+    VL822 --> TERM --> GL --> SDTF
     RTK --> HDMI
 ```
 
@@ -89,7 +92,8 @@ flowchart LR
 | **Shared SPI NOR** | Puya **P25Q40H** | `512 KiB` (4 Mbit), `JEDEC 85 60 13`, `SR1=0x00`, `SR2=0x00` | Physical |
 | **DP → HDMI Bridge** | **Realtek** (inferred `RTD2172`-class) | OUI `00:E0:4C`, ID `"Dp1.4"`, HW `0x30`, FW `2.0`, SST, HDCP 1.4/2.3 | Physical (DPCD / Windows); part number inferred, chip marking not read |
 | **Gigabit Ethernet** | **ASIX AX88179A** | `0B95:1790`, 5 Gbps, CDC-NCM / vendor (`184 mA`) | Physical |
-| **Aux USB 2.0 Hub** | **Terminus FE1.1s** | `1A40:0101`, 480 Mbps (`100 mA`) | Physical |
+| **Aux USB 2.0 Hub** | **Terminus FE1.1s** | `1A40:0101`, 480 Mbps (`100 mA`), hosts SD/TF reader on Port 3 | Physical |
+| **SD / TF Card Reader** | **Genesys Logic** (`GL3224`-class) | `05E3:0749`, `bcd 0x1539`, `bcdUSB 0x0210`, 480 Mbps (`500 mA`), dynamic card-detect, single-LUN | Physical (macOS `IOUSBHostDevice`) |
 
 ---
 
@@ -240,9 +244,9 @@ Every write path in [`src/oh102_re/usb_spi.py`](src/oh102_re/usb_spi.py) enforce
 
 | Area | Verification Level | Summary |
 |---|---|---|
-| Hardware IC, USB, DPCD, EDID, ELD topology | **Physically Verified** | Measured on Ubuntu 26.04.1 LTS Live (`kernel 7.0.0`) & Windows 11 |
-| 4K@60Hz 10-bit HDR10 / HLG + LPCM 5.1 video path | **Physically Verified** | Realtek `"Dp1.4"` FW `2.0` (`593.41 MHz`, `YCbCr 4:2:2 10 bpc`, `ST.2084` / `BT.2020`) + Samsung `SAM7222→SAM7226` EDID hot-plug |
-| Concurrent 4K60 + SuperSpeed + 1 Gbps + S3 Sleep + PD A/B | **Physically Verified** | `149.54 MB/s` USB + `794.76 Mbps` Ethernet + 4K60 HDMI (`0` errors), 10-min soak (`121/121`), S3 suspend/resume (`6/6` PnP), direct-vs-hub 100 W PD A/B |
+| Hardware IC, USB, DPCD, EDID, ELD topology | **Physically Verified** | Measured on Ubuntu 26.04.1 LTS Live (`kernel 7.0.0`), Windows 11 & macOS `26.6.2` (Apple M3 — incl. 7th IC `05E3:0749`) |
+| 4K@60Hz 10-bit HDR10 / HLG + LPCM 5.1 video path | **Physically Verified** | Realtek `"Dp1.4"` FW `2.0` (`593.41 MHz`, `YCbCr 4:2:2 10 bpc`, `ST.2084` / `BT.2020`), Samsung `SAM7222→SAM7226` on Windows 11 & macOS `26.6.2` (`maxPotentialEDR=10`; note macOS 26 `DCPAVAudioDriver 1937010544` HDMI audio caveat) |
+| Concurrent 4K60 + SuperSpeed + 1 Gbps + Sleep + PD A/B | **Physically Verified** | Windows 11 (`149.54 MB/s` + `794.76 Mbps`, 10-min `121/121`, S3 `+560 mWh`) & macOS `26.6.2` (`157.24 MB/s` + `515.99 Mbps` = `~1.774 Gbps`, Sleep/Wake `+113 mAh`, 3-charger PDO tables `100→82 W` / `65→54 W` / `60→49 W` via `IORegistry`) |
 | WinUSB SPI transport + dual-bank `FW2` failover | **Physically Verified** | Canary cycle at `0x07F000` (`PP 2.62 ms`, `SE 18.89 ms`) + multiple full `FW1`/`FW2` flash & restore cycles on author's unit |
 | `0x18FB` DRP, `0x0F46` HPD Status, `0x1451` `300 ms` gate | **Physically & Statically Verified** | Root causes confirmed in `138.81.2.38` ROM analysis, live behavior, and `Sim8051` |
 | Standalone `pd-dp-fixes` & `pd-dp-fixes-15v5w` builds | **Static + `Sim8051` Verified** | Bit-for-bit reproducible against real stock dump + 179 offline `pytest` cases (incl. 96 fault-injection scenarios) |
@@ -254,15 +258,15 @@ Every write path in [`src/oh102_re/usb_spi.py`](src/oh102_re/usb_spi.py) enforce
 - All physical measurements come from **one** Baseus BS-OH102 unit (`VL822 06D4`, `VL103 138.81.2.38`). Other production batches may differ.
 - Repeated-run figures are reported as absolute counts (e.g. `121/121` stability samples, `15` power samples per condition). A pass on one unit shows feasibility, not population-level reliability.
 - HDR color fidelity was judged visually and through OS telemetry (`DisplayConfig`, `DXGI`, `NVAPI`), not with an HDMI protocol analyzer or colorimeter.
-- No USB-PD CC-line capture was taken; PD conclusions come from static analysis, `Sim8051`, and observed host behavior.
-- Sanitized primary evidence (EDID, DPCD, OS telemetry, benchmark summaries, flash-log summaries) is published in [`evidence/`](evidence/README.md).
+- No USB-PD CC-line wire capture was taken; however, live negotiated PDO tables (`AppleSmartBattery.UsbHvcMenu`) across three chargers (`100 W` / `65 W` / `60 W`) and live `SOP Discover Identity` (`0x2109:0x0103` vs `0x057E:0x2062`) were physically read from macOS `26.6.2` `IORegistry` (`IOPortTransportStateCC`).
+- Sanitized primary evidence (EDID, DPCD, OS telemetry, Windows & macOS benchmarks, PDO tables, flash-log summaries) is published in [`evidence/`](evidence/README.md).
 
 ---
 
 ## Frequently Asked Questions (FAQ)
 
 ### What chips are inside the Baseus BS-OH102 (StarJoy 8-in-1)?
-Physical USB, DPCD, and SPI inspection of the `VL822 REV_06D4` unit identified six active blocks: **VIA Labs `VL822`** (`2109:0822` + `2109:2822` + Billboard `2109:8818`), **VIA Labs `VL103`** (8051 USB-PD MCU, FW `138.81.2.38`), **Puya `P25Q40H`** (`512 KiB` shared SPI NOR flash), **Realtek `"Dp1.4"`** (OUI `00:E0:4C`, HW `0x30`, FW `2.0`, `RTD2172`-class SST DP-to-HDMI 2.0b bridge), **ASIX `AX88179A`** (`0B95:1790` Gigabit Ethernet), and **Terminus `FE1.1s`** (`1A40:0101` USB 2.0 hub).
+Physical USB, DPCD, `IORegistry`, and SPI inspection of the `VL822 REV_06D4` unit identified **seven active blocks**: **VIA Labs `VL822`** (`2109:0822` + `2109:2822` + Billboard `2109:8818`), **VIA Labs `VL103`** (8051 USB-PD MCU, FW `138.81.2.38`), **Puya `P25Q40H`** (`512 KiB` shared SPI NOR flash), **Realtek `"Dp1.4"`** (OUI `00:E0:4C`, HW `0x30`, FW `2.0`, `RTD2172`-class SST DP-to-HDMI 2.0b bridge), **ASIX `AX88179A`** (`0B95:1790` Gigabit Ethernet), **Terminus `FE1.1s`** (`1A40:0101` USB 2.0 hub), and **Genesys Logic `05E3:0749`** (`bcd 0x1539`, `GL3224`-class single-LUN SD/TF card reader attached to `FE1.1s` Port 3 at `480 Mb/s`, dynamically enumerating only when a card is inserted).
 
 ### Does the Baseus BS-OH102 support 4K@60Hz 10-bit HDR10 and 10 Gbps USB 3.2 simultaneously?
 Yes. Because it negotiates DisplayPort 1.4 **Pin Assignment D** (`HBR3 x 2 lanes` = `12.96 Gbps` payload), it was physically verified driving `3840x2160 @ 59.94 Hz YCbCr 4:2:2 10-bit HDR10 PQ / BT.2020` (`593.41 MHz`, `11.87 Gbps`) + `LPCM 5.1` audio at the same time as `10 Gbps` USB 3.2 Gen 2x1 and Gigabit Ethernet.

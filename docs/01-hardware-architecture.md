@@ -1,6 +1,6 @@
 # 01 — Hardware Architecture & USB Topology
 
-This document records the physical silicon and USB/DisplayPort topology observed on the **Baseus BS-OH102 (StarJoy 8-in-1 USB-C Hub)** without opening the aluminum enclosure, combining non-destructive Linux (`Ubuntu 26.04.1 LTS`, kernel `7.0.0-30-generic`) and Windows 11 (`10.0.26300`) telemetry with static inspection of the hub's shared SPI flash.
+This document records the physical silicon and USB/DisplayPort topology observed on the **Baseus BS-OH102 (StarJoy 8-in-1 USB-C Hub)** without opening the aluminum enclosure, combining non-destructive Linux (`Ubuntu 26.04.1 LTS`, kernel `7.0.0-30-generic`), Windows 11 (`10.0.26300`), and macOS `26.6.2` (`MacBook Air 13" M3`, `Darwin 25.6.0`) telemetry with static inspection of the hub's shared SPI flash.
 
 ---
 
@@ -17,15 +17,16 @@ The Baseus BS-OH102 splits the upstream USB-C cable into four independent physic
 
 ## 2. Observed USB Device Tree
 
-All five USB functions enumerate simultaneously while driving `3840×2160 @ 59.94 Hz` 10-bit HDR10 video:
+All five always-on USB functions enumerate simultaneously while driving `3840×2160 @ 59.94 Hz` 10-bit HDR10 video, and a sixth USB function — the **Genesys Logic `05E3:0749` SD/microSD card reader** — enumerates dynamically behind `Terminus FE1.1s` whenever a card is inserted (verified via macOS `26.6.2` `SPUSBHostDataType` and `IOUSBHostDevice`):
 
 | Device | VID:PID | Speed | Role & Observed Descriptor Details |
 |---|---|---|---|
-| **VIA Labs VL822 (SS)** | `2109:0822` | `10,000 Mb/s` (Gen 2x1) | Primary SuperSpeed hub (`bcdDevice = 0x06D4`, promoted at runtime from `0x06D0` template; `bmAttributes = 0xE0` Self-Powered at runtime; 73-byte BOS descriptor). |
-| **VIA Labs VL822 (HS)** | `2109:2822` | `480 Mb/s` | Companion USB 2.0 hub (`REV_06D4`). Parent of internal Billboard Port 5 and auxiliary USB 2.0 hub Port 4. |
-| **VIA Labs Billboard** | `2109:8818` | `480 Mb/s` | Internal logical Port 5 of `VL822`, USB Billboard Class `0x11`, 0 extra endpoints, 81-byte BOS descriptor (`bmConfigured[0] = 0x03`, fixed DP Alt Mode VDO `0x00000005`). Exposes WinUSB vendor control bridge to the shared SPI flash. |
-| **ASIX AX88179A** | `0B95:1790` | `5,000 Mb/s` | Gigabit Ethernet controller attached to `VL822` SuperSpeed Port 4. Bus-powered (`bmAttributes = 0xA0`, `bMaxPower = 184 mA` ≈ `0.92 W`). Exposes 3 USB configurations: Config 1 (vendor), Config 2 (**CDC-NCM**, default under Linux), Config 3 (CDC-ECM). |
-| **Terminus FE1.1s** | `1A40:0101` | `480 Mb/s` | Secondary 4-port USB 2.0 hub attached to `VL822` USB 2.0 Port 4 (`bmAttributes = 0xE0`, `bMaxPower = 100 mA`, `quirks = 0x4000`). |
+| **VIA Labs VL822 (SS)** | `2109:0822` | `10,000 Mb/s` (Gen 2x1) | Primary SuperSpeed hub (`bcdDevice = 0x06D4`, `bcdUSB = 0x0320`; `bmAttributes = 0xE0` Self-Powered at runtime; 73-byte BOS descriptor). Ports 1–3 (`0x0021`/`0x0022`/`0x0023`) feed the 3× external USB-A ports at `5 Gb/s` SuperSpeed; Port 4 (`0x0024`) feeds `AX88179A`. |
+| **VIA Labs VL822 (HS)** | `2109:2822` | `480 Mb/s` | Companion USB 2.0 hub (`REV_06D4`, `bcdUSB = 0x0210`). Parent of internal Billboard Port 5 (`0x0015`) and auxiliary USB 2.0 hub Port 4 (`0x0014`). |
+| **VIA Labs Billboard** | `2109:8818` | `480 Mb/s` | Internal logical Port 5 of `VL822` (`0x0015`, `bcdUSB = 0x0201`), USB Billboard Class `0x11`, 0 extra endpoints, 81-byte BOS descriptor (`bmConfigured[0] = 0x03`, fixed DP Alt Mode VDO `0x00000005`). Exposes WinUSB vendor control bridge to the shared SPI flash. |
+| **ASIX AX88179A** | `0B95:1790` | `5,000 Mb/s` | Gigabit Ethernet controller attached to `VL822` SuperSpeed Port 4 (`0x0024`, `bcdUSB = 0x0320`). Bus-powered (`bmAttributes = 0xA0`, `bMaxPower = 184 mA` ≈ `0.92 W`). Exposes 3 USB configurations: Config 1 (vendor), Config 2 (**CDC-NCM**, default under Linux), Config 3 (CDC-ECM). |
+| **Terminus FE1.1s** | `1A40:0101` | `480 Mb/s` | Secondary 4-port USB 2.0 hub attached to `VL822` USB 2.0 Port 4 (`0x0014`, `bcdUSB = 0x0200`, `bmAttributes = 0xE0`, `bMaxPower = 100 mA`, `quirks = 0x4000`). Exists on the PCB to host the SD/TF card reader on downstream Port 3 (`0x00143000`), leaving all 4 SuperSpeed lanes of `VL822` dedicated to the 3× USB-A ports + `AX88179A`. |
+| **Genesys Logic SD/TF Reader** | `05E3:0749` | `480 Mb/s` | `"USB3.0 Card Reader"` (`GL3224`-class silicon, `bcdDevice = 0x1539`, `bcdUSB = 0x0210`, `2.5 W / 500 mA`), wired on **USB 2.0 Port 3 of `Terminus FE1.1s` (`0x00143000`)**. Uses **dynamic card-detect enumeration** (completely absent from the USB bus when both slots are empty) and operates strictly **single-LUN** (physically verified in both SD→TF and TF→SD insertion orders: first-inserted card wins; simultaneous SD+TF mounting is not supported). |
 
 ---
 

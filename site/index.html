@@ -40,7 +40,7 @@
             "name": "What chips are inside the Baseus BS-OH102 (StarJoy 8-in-1)?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "The Baseus BS-OH102 (VL822 REV_06D4 unit) contains VIA Labs VL822 (USB 3.2 Gen2 2109:0822, USB 2.0 2109:2822, internal Billboard 2109:8818), VIA Labs VL103 (8051 USB-PD MCU running FW 138.81.2.38), Puya P25Q40H (512 KiB shared SPI NOR flash), Realtek Dp1.4 (OUI 00:E0:4C, HW 0x30, FW 2.0 SST DP-to-HDMI 2.0b bridge), ASIX AX88179A Gigabit Ethernet, and Terminus FE1.1s USB 2.0 hub."
+              "text": "The Baseus BS-OH102 (VL822 REV_06D4 unit) contains seven active blocks: VIA Labs VL822 (USB 3.2 Gen2 2109:0822, USB 2.0 2109:2822, internal Billboard 2109:8818), VIA Labs VL103 (8051 USB-PD MCU running FW 138.81.2.38), Puya P25Q40H (512 KiB shared SPI NOR flash), Realtek Dp1.4 (OUI 00:E0:4C, HW 0x30, FW 2.0 SST DP-to-HDMI 2.0b bridge), ASIX AX88179A Gigabit Ethernet, Terminus FE1.1s USB 2.0 hub, and Genesys Logic 05E3:0749 single-LUN SD/TF card reader on FE1.1s Port 3."
             }
           },
           {
@@ -131,7 +131,8 @@
           <tr><td>Shared SPI NOR Flash</td><td>Puya <strong>P25Q40H</strong></td><td>512 KiB (4 Mbit), <code>JEDEC 85 60 13</code>, <code>SR1=0x00</code>, <code>SR2=0x00</code></td><td>Physical</td></tr>
           <tr><td>DP to HDMI 2.0b Bridge</td><td><strong>Realtek</strong> (inferred <code>RTD2172</code>-class)</td><td>OUI <code>00:E0:4C</code>, ID <code>"Dp1.4"</code>, HW <code>0x30</code>, FW <code>2.0</code>, SST</td><td>Physical (DPCD / Windows)</td></tr>
           <tr><td>Gigabit Ethernet</td><td><strong>ASIX AX88179A</strong></td><td><code>0B95:1790</code>, 5 Gbps, CDC-NCM / vendor</td><td>Physical</td></tr>
-          <tr><td>Aux USB 2.0 Hub</td><td><strong>Terminus FE1.1s</strong></td><td><code>1A40:0101</code>, 480 Mbps</td><td>Physical</td></tr>
+          <tr><td>Aux USB 2.0 Hub</td><td><strong>Terminus FE1.1s</strong></td><td><code>1A40:0101</code>, 480 Mbps (hosts SD/TF reader)</td><td>Physical</td></tr>
+          <tr><td>SD / TF Card Reader</td><td><strong>Genesys Logic</strong> (<code>GL3224</code>-class)</td><td><code>05E3:0749</code>, <code>bcd 0x1539</code>, 480 Mbps, single-LUN</td><td>Physical (macOS)</td></tr>
         </tbody>
       </table>
     </section>
@@ -185,7 +186,7 @@ oh102 verify backups/my-bs-oh102-512k.bin --profile pd-dp-fixes</code></pre>
     <section id="faq">
       <h2>Frequently Asked Questions</h2>
       <h3>What chips are inside the Baseus BS-OH102 (StarJoy 8-in-1)?</h3>
-      <p>VIA Labs <code>VL822</code> (<code>06D4</code>), VIA Labs <code>VL103</code> (FW <code>138.81.2.38</code>), Puya <code>P25Q40H</code> (512 KiB SPI), Realtek <code>"Dp1.4"</code> (FW <code>2.0</code>, SST), ASIX <code>AX88179A</code>, and Terminus <code>FE1.1s</code>.</p>
+      <p>VIA Labs <code>VL822</code> (<code>06D4</code>), VIA Labs <code>VL103</code> (FW <code>138.81.2.38</code>), Puya <code>P25Q40H</code> (512 KiB SPI), Realtek <code>"Dp1.4"</code> (FW <code>2.0</code>, SST), ASIX <code>AX88179A</code>, Terminus <code>FE1.1s</code>, and Genesys Logic <code>05E3:0749</code> (single-LUN SD/TF card reader on <code>FE1.1s</code> Port 3).</p>
       <h3>Does the Baseus BS-OH102 support 4K@60Hz 10-bit HDR10 and 10 Gbps USB 3.2 simultaneously?</h3>
       <p>Yes. Pin Assignment D allocates two HBR3 lanes (12.96 Gbps payload) for 4K@60Hz 10-bit HDR10 (11.87 Gbps) while keeping two SuperSpeed lanes free for 10 Gbps USB 3.2 Gen 2.</p>
       <h3>Does this repository redistribute VIA Labs firmware binaries?</h3>
