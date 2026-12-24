@@ -287,6 +287,11 @@ No. Zero `.bin`, `.rom`, `.cab`, or vendor `.pdf` files exist in this repository
 
 ## Technical Documentation
 
+[Trust boundaries and recovery limits](docs/THREAT_MODEL.md) |
+[Contributions and coverage](CONTRIBUTING.md) |
+[OpenSSF assessment](docs/OPENSSF.md) |
+[Verify a release](SECURITY.md#verifying-releases-from-v016)
+
 1. [01 — Hardware Architecture & USB Topology](docs/01-hardware-architecture.md)
 2. [02 — Shared 512 KiB SPI Flash Layout (`Puya P25Q40H`)](docs/02-spi-flash-layout.md)
 3. [03 — DisplayPort 1.4 / HDMI 2.0b / HDR10 & Audio Characterization](docs/03-video-and-hdr-analysis.md)

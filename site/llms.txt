@@ -4,7 +4,7 @@
 
 - Repository: https://github.com/gabireze/baseus-bs-oh102-research
 - Website: https://gabireze.com.br/baseus-bs-oh102-research/
-- Current Toolkit Release: v0.1.5 (strictly monotonic checkpoint_sequence reconciliation after interrupted os.replace(), bounded telemetry-only finalization retry preserving verified hardware evidence, 96-scenario fault-injection test matrix per repo; firmware profiles bit-for-bit unchanged from v0.1.0)
+- Current Toolkit Release: v0.1.6 (offline fuzzing, branch coverage and signed CycloneDX inventory, unchanged firmware profiles)
 - Verified Hardware (Author's Unit — 7 Active Blocks): VIA Labs VL822 (REV_06D4, 2109:0822 + 2109:2822 + Billboard 2109:8818), VIA Labs VL103 (8051, FW 138.81.2.38, CRC-16/USB 0x6111, SHA-256 fedf2a43c9cf8b8dfbad6e773d9af59e6a5ff7417d53ce0b260d94f615e8fd56), Puya P25Q40H (512 KiB shared SPI NOR, JEDEC 856013), Realtek "Dp1.4" (OUI 00:E0:4C, HW 0x30, FW 2.0, SST DP 1.4 HBR3 x 2 lanes -> HDMI 2.0b 600 MHz, 4K@60Hz 10-bit HDR10 PQ/BT.2020 + LPCM 5.1), ASIX AX88179A (0B95:1790), Terminus FE1.1s (1A40:0101), and Genesys Logic 05E3:0749 (bcd 0x1539, bcdUSB 0x0210, 480 Mbps single-LUN dynamic card-detect SD/TF card reader on FE1.1s Port 3).
 - Windows 11 on the Legion 5 delivered 4K60 HDR10 and audio after HDMI reconnection. Charging worked, but equivalent battery rates remain unproven. MacBook Air M3 (macOS 26.6.2) delivered 4K60. Active HDR10 remains unconfirmed. Samsung HDMI playback failed in six trials (1937010544). The cause remains open. The Mac reported 82/54/49 W available with 100/65/60 W supplies. https://github.com/gabireze/baseus-bs-oh102-research/blob/main/docs/07-bandwidth-power-and-host-validation.md
 - Key VL103 138.81.2.38 Findings:
