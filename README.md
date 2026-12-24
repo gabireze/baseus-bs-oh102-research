@@ -9,6 +9,7 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)
 [![Zero Dependencies](https://img.shields.io/badge/runtime%20deps-0%20(stdlib%20only)-brightgreen)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18635/badge)](https://www.bestpractices.dev/projects/18635)
 
 [Architecture](#hardware-architecture) · [SPI Flash Map](#shared-512-kib-spi-flash-map-puya-p25q40h) · [8051 Findings](#key-8051-firmware-findings-vl103-13881238) · [Quickstart](#installation--quickstart) · [FAQ](#frequently-asked-questions-faq) · [Safety](#flashing-safety-invariants--limits) · [Docs](#technical-documentation)
 
