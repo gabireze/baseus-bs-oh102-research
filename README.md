@@ -22,12 +22,18 @@
 ---
 
 > [!IMPORTANT]
-> **Independent Research & Intellectual Property Notice:** This is an independent, non-commercial hardware and firmware research project with **no affiliation** to Baseus, VIA Labs, Realtek, ASIX Electronics, Puya Semiconductor, or Terminus Technology. **Zero proprietary firmware binaries (`.bin`/`.rom`/`.cab`) or vendor datasheets are included.** Every Python module, MCS-51 assembly source, test suite, and monograph in this repository is 100% original work under the [MIT License](LICENSE).
+> **Independent Research & Intellectual Property Notice:** This is an independent, non-commercial hardware and firmware research project with **no affiliation** to Baseus, VIA Labs, Realtek, ASIX Electronics, Puya Semiconductor, or Terminus Technology. **Zero proprietary firmware binaries (`.bin`/`.rom`/`.cab`) or vendor datasheets are included.** The project publishes its AI-assisted research and code under the [MIT License](LICENSE).
 
 > [!WARNING]
 > **Hardware Flashing Risk — Use Strictly at Your Own Risk:** Reading, erasing, or programming SPI NOR flash on a live USB-C hub (`oh102 flash` / `oh102 restore`) can **permanently brick the device** if power is lost, USB connectivity drops, or your unit uses a different PCB revision, SPI IC, or firmware build. All SPI workflows were physically validated on the **author's own Baseus BS-OH102 unit** (`VL822 06D4` + `VL103 138.81.2.38` + `Puya P25Q40H`), but **no warranty or guarantee is offered for any other unit**. Read [SECURITY.md](SECURITY.md) and [docs/05-spi-flashing-safety.md](docs/05-spi-flashing-safety.md) before touching live hardware.
 
 ---
+
+## Help verify the results
+
+The Dock and Research projects share **one physical BS-OH102**. We welcome independent reports, including failures and different revisions. You can participate without writing to a device. Keep backups, logs and identifiers private.
+
+[Report a finding](https://github.com/gabireze/baseus-bs-oh102-research/issues/new/choose) · [Compatibility register](COMPATIBILITY.md) · [AI-assisted methodology](docs/AI-ASSISTED-RESEARCH.md) · [Press kit](PRESS.md) · [Illustrated timeline](https://gabireze.com.br/baseus-bs-oh102-research/press.html#figures)
 
 ## Executive Summary
 
