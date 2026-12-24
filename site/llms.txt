@@ -19,3 +19,6 @@
   - https://github.com/gabireze/baseus-bs-oh102-research/blob/main/docs/05-spi-flashing-safety.md
   - https://github.com/gabireze/baseus-bs-oh102-research/blob/main/docs/06-references.md
   - https://github.com/gabireze/baseus-bs-oh102-research/blob/main/docs/07-bandwidth-power-and-host-validation.md
+- Hardware Research · Press kit: https://gabireze.com.br/baseus-bs-oh102-research/press.html
+- AI-assisted research · Hardware Research: https://gabireze.com.br/baseus-bs-oh102-research/methodology.html
+- Compatibility and independent reproduction: https://gabireze.com.br/baseus-bs-oh102-research/compatibility.html
